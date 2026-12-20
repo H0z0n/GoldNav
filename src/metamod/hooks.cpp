@@ -15,11 +15,13 @@ void Hook_ServerActivate_Post(edict_t* /*pEdictList*/, int /*edictCount*/, int /
     // моменту — безопасно начинать семплинг геометрии.
     GoldNavModule::Instance().OnServerActivate();
     DebugDraw_Precache();
+    RETURN_META(MRES_IGNORED);
 }
 
 void Hook_ServerDeactivate_Post()
 {
     GoldNavModule::Instance().OnServerDeactivate();
+    RETURN_META(MRES_IGNORED);
 }
 
 void Hook_StartFrame_Post()
@@ -31,6 +33,7 @@ void Hook_StartFrame_Post()
     {
         DebugDraw_Tick();
     }
+    RETURN_META(MRES_IGNORED);
 }
 
 } // namespace goldnav
