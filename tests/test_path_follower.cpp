@@ -257,8 +257,43 @@ static void Test_VariousFrameRates_AllArrive()
     }
 }
 
+static void Test_TransitionSpeeds()
+{
+    BoxWorld world;
+    AddRoom(world, 512);
+    BoxMoveTracer tracer(world, HullIndex::Standing);
+    PathFollower follower;
+    FollowState state;
+    MoverState mover;
+    Vec3 feet(0,0,0.03125f);
+    state.SetPath({feet, Vec3(0,0,160), Vec3(32,0,160)});
+    state.actions = {Traversal::Walk, Traversal::Ladder, Traversal::Ladder};
+    auto step = follower.Update(state,tracer,mover,feet,200,0.01f);
+    GN_CHECK(step.feet.z > feet.z && step.feet.z - feet.z < 0.1f);
+    feet = step.feet;
+    for (int i = 0; i < 111; ++i)
+    {
+        step = follower.Update(state,tracer,mover,feet,i < 50 ? 200 : 400,0.01f);
+        GN_CHECK(step.feet.z >= feet.z && step.feet.z - feet.z < 1.61f);
+        feet = step.feet;
+    }
+    GN_CHECK(feet.z > 159.9f);
+    feet = Vec3(0,0,0.03125f);
+    state.SetPath({feet, Vec3(112,0,feet.z), Vec3(220,0,feet.z)});
+    state.actions = {Traversal::Walk, Traversal::Gap, Traversal::Walk};
+    state.jumpHeight = 45;
+    mover = MoverState();
+    for (int i = 0; i < 68; ++i)
+    {
+        step = follower.Update(state,tracer,mover,feet,200,0.01f);
+        feet = step.feet;
+    }
+    GN_CHECK(mover.onGround && state.velocity.x > 160);
+}
+
 static void RunAllTests()
 {
+    GN_RUN(Test_TransitionSpeeds);
     GN_RUN(Test_NoPath_ReturnsNoPath);
     GN_RUN(Test_OpenRoom_ArrivesExactlyAtGoal);
     GN_RUN(Test_AroundWall_Arrives);

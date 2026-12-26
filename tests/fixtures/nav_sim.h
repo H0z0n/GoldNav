@@ -41,13 +41,13 @@ struct SimResult
 inline SimResult SimulateMove(const BoxWorld& world, const goldnav::NavGrid& grid,
                               const goldnav::Vec3& from, const goldnav::Vec3& to,
                               goldnav::HullIndex hull, float speed = 200.0f, float dt = 0.02f,
-                              float maxTime = 60.0f, int maxPlans = 6)
+                              float maxTime = 60.0f, int maxPlans = 6, goldnav::PlanConfig planConfig = {})
 {
     using namespace goldnav;
 
     SimResult sim;
     NavPathPlanner planner;
-    PlanConfig planConfig;
+    planConfig.speed = speed;
     PathFollower follower;
     BoxMoveTracer tracer(world, hull);
 
@@ -69,6 +69,8 @@ inline SimResult SimulateMove(const BoxWorld& world, const goldnav::NavGrid& gri
             return false;
         }
         follow.SetPath(plan.points);
+        follow.actions = plan.actions;
+        follow.jumpHeight = planConfig.cost.maxJump;
         return true;
     };
 

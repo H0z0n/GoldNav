@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vector>
+#include "navmesh/traversal.h"
 #include "core/gn_math.h"
 
 namespace goldnav {
@@ -18,6 +19,15 @@ enum class FollowResult
 struct FollowState
 {
     std::vector<Vec3> path; // feet-позиции
+    std::vector<Traversal> actions;
+    float travelTime = 0.0f;
+    float travelDuration = 0.0f;
+
+    Traversal Action(size_t index) const
+    {
+        return index < actions.size() ? actions[index] : Traversal::Walk;
+    }
+
     size_t currentIndex = 0;
     bool active = false;
 
@@ -50,6 +60,8 @@ struct FollowState
     void SetPath(const std::vector<Vec3>& newPath)
     {
         path = newPath;
+        actions.clear();
+        travelTime = 0.0f;
         currentIndex = 0;
         active = !path.empty();
         hasSegmentStart = false;

@@ -10,7 +10,19 @@ its way.
 The navigation grid is built automatically when a map starts (a fraction of a second to a
 couple of seconds). No waypoint files to prepare.
 
-Version: **1.1.0-beta** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+Version: **1.2.0-beta** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+
+## What's new in 1.2
+
+- **Run animation.** Pass the model sequence as the optional sixth argument to
+  `goldnav_move_to`. GoldNav restores the previous sequence on stop. Existing calls still work.
+- **Ladders.** Entities can climb and descend vertical `func_ladder` brushes with a clear exit.
+- **Gap jumps.** Set both height and horizontal range. GoldNav checks the arc and compares
+  jump and detour costs. A range of zero disables gap jumps.
+- **Movement.** Smoother turns and ladder transitions, with momentum preserved on landing.
+
+Update both modules and `goldnav.inc` together. The [hostage example](pawn/examples/goldnav_hostage.sma)
+provides `gn_spawn`, `gn_go` and `gn_remove` for admins with ADMIN_RCON.
 
 ## What's new in 1.1
 
@@ -29,6 +41,7 @@ Version: **1.1.0-beta** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.m
 | `goldnav_amxx.dll` / `goldnav_amxx_i386.so` | `addons/amxmodx/modules/` | natives for AMXX plugins |
 | `goldnav.inc` | `addons/amxmodx/scripting/include/` | header for `.sma` files |
 | `goldnav_chicken.amxx` | `addons/amxmodx/plugins/` | test plugin with a chicken |
+| `goldnav_hostage.amxx` | `addons/amxmodx/plugins/` | optional hostage.mdl example |
 
 Prebuilt files are in [`dist/`](dist/) (and attached to the release).
 
@@ -98,10 +111,9 @@ The core and its unit tests build without any SDK: `-DGOLDNAV_BUILD_ENGINE_MODUL
 - Version 1.1 on a live server (de_dust2): walking around an obstacle placed on the path, a jump
   onto a 59-unit ledge, 4 routes without a single re-plan. Doors were not tested on a live server
   (they use the same grid-update mechanism as obstacles, which is covered by a unit test).
-- Not verified visually in the game client: movement smoothness and animation.
+- Checked in a Windows client on cs_assault: running, climbing and descending 376 units, jumping and taking a detour.
 
 ## Limitations (short)
 
-Players and bots are not moved by the module; no ladders (`func_ladder`), no jumps across gaps;
-an entity does not open doors itself (it waits until one is opened, or goes around). Full list:
+The module does not move players or bots. An entity does not open doors itself (it waits until one is opened, or goes around). Full list:
 [docs/roadmap_deferred.md](docs/roadmap_deferred.md).

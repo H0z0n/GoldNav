@@ -31,7 +31,12 @@ bool PathFollower::AdvanceWaypoints(FollowState& state, const Vec3& feet, bool o
         const bool heightOk = heightDiff <= (isLast ? m_config.heightTolerance : m_config.waypointHeightTolerance);
 
         bool reached = false;
-        if (isLast)
+        if (state.Action(state.currentIndex) != Traversal::Walk) return false;
+        if (state.Action(state.currentIndex + 1) != Traversal::Walk)
+        {
+            reached = onGround && dist < 0.05f && heightDiff < 2.0f;
+        }
+        else if (isLast)
         {
             // В цель "прибываем" только стоя на земле: пролетая над ней в падении — нет.
             reached = onGround && heightOk && dist <= m_config.finalRadius;
@@ -99,6 +104,106 @@ FollowStep PathFollower::Update(FollowState& state, IMoveTracer& tracer, MoverSt
 
     const Vec3 target = state.path[state.currentIndex];
     const bool isLast = (state.currentIndex + 1 == state.path.size());
+    const Traversal action = state.Action(state.currentIndex);
+    if (action != Traversal::Walk)
+    {
+        if (state.currentIndex == 0)
+        {
+            step.result = FollowResult::OffPath;
+            return step;
+        }
+        const Vec3 start = state.path[state.currentIndex - 1];
+        const bool jump = action == Traversal::Gap;
+        const float height = GapArcHeight(start, target, state.jumpHeight);
+        if (state.travelTime == 0)
+            state.travelDuration = jump ? GapDuration(height, m_config.mover.gravity)
+                                        : Distance(start, target) / std::max(1.0f, speed * 0.8f);
+        const float cruise = state.travelDuration;
+        const float ramp = std::min(0.12f, cruise);
+        const float duration = jump ? cruise : cruise + ramp;
+        step.jumped = jump && state.travelTime == 0;
+        // Recheck the actual entity hull before takeoff, including players and moving boxes.
+        if (step.jumped)
+        {
+            HullTrace check;
+            Vec3 prev = feet;
+            for (int i = 1; i <= kArcSamples; ++i)
+            {
+                const Vec3 p = JumpPosition(start, target, height, static_cast<float>(i) / kArcSamples);
+                tracer.Trace(prev, p, check);
+                if (!check.Clear())
+                {
+                    step.jumped = false;
+                    step.result = FollowResult::OffPath;
+                    return step;
+                }
+                prev = p;
+            }
+            tracer.Trace(target, target - Vec3(0,0,2), check);
+            if (!check.Hit() || check.normal.z < m_config.mover.minGroundNormalZ)
+            {
+                step.jumped = false;
+                step.result = FollowResult::OffPath;
+                return step;
+            }
+        }
+        state.travelTime += dt;
+        float t = duration > 0 ? std::min(1.0f, state.travelTime / duration) : 1.0f;
+        if (!jump && ramp > 0 && t < 1)
+        {
+            // Integrate linear acceleration at each end of the ladder segment.
+            const float elapsed = state.travelTime;
+            const float left = duration - elapsed;
+            if (elapsed < ramp) t = elapsed * elapsed / (2 * ramp * cruise);
+            else if (left < ramp) t = 1 - left * left / (2 * ramp * cruise);
+            else t = (elapsed - ramp * 0.5f) / cruise;
+        }
+        const Vec3 next = JumpPosition(start, target, jump ? height : 0.0f, t);
+        HullTrace tr;
+        tracer.Trace(feet, next, tr);
+        if (!tr.Clear())
+        {
+            step.result = FollowResult::OffPath;
+            step.touchedEntity = tr.entity;
+            return step;
+        }
+        step.feet = next;
+        step.facing = Flat(target - start).Normalized();
+        step.speed = dt > 0 ? Distance2D(next, feet) / dt : 0;
+        step.result = FollowResult::Moving;
+        state.velocity = Vec3();
+        state.windowValid = false;
+        mover.initialized = true;
+        mover.onGround = false;
+        if (t >= 1)
+        {
+            state.travelTime = 0;
+            state.segmentStart = target;
+            ++state.currentIndex;
+            if (state.Action(state.currentIndex) == Traversal::Walk)
+            {
+                HullTrace floor;
+                tracer.Trace(next, next - Vec3(0,0,2), floor);
+                if (!floor.Hit() || floor.normal.z < m_config.mover.minGroundNormalZ)
+                {
+                    step.result = FollowResult::OffPath;
+                    return step;
+                }
+                mover.onGround = true;
+                mover.groundEntity = floor.entity;
+                mover.fallSpeed = 0;
+                if (jump && !isLast && duration > 0)
+                    state.velocity = step.facing * std::min(speed, Distance2D(start, target) / duration);
+                if (isLast)
+                {
+                    state.active = false;
+                    step.result = FollowResult::Arrived;
+                }
+            }
+        }
+        return step;
+    }
+    const bool approach = state.Action(state.currentIndex + 1) != Traversal::Walk;
     const float distToTarget = Distance2D(feet, target);
     const float stepHeight = m_config.mover.stepHeight;
 
@@ -115,14 +220,15 @@ FollowStep PathFollower::Update(FollowState& state, IMoveTracer& tracer, MoverSt
     Vec3 direction = Flat(target - feet).Normalized();
 
     float moveSpeed = speed;
-    const bool finalApproach = isLast && distToTarget < m_config.slowDownRadius;
+    const bool ladderEntry = state.Action(state.currentIndex + 1) == Traversal::Ladder;
+    const bool finalApproach = (isLast || ladderEntry) && distToTarget < m_config.slowDownRadius;
     if (finalApproach)
     {
         const float factor = std::max(m_config.minSpeedFactor, distToTarget / m_config.slowDownRadius);
         moveSpeed = speed * factor;
     }
     // Не перелетаем цель: последний шаг ровно до неё.
-    if (isLast && dt > 0.0f && moveSpeed * dt > distToTarget)
+    if ((isLast || approach) && dt > 0.0f && moveSpeed * dt > distToTarget)
     {
         moveSpeed = distToTarget / dt;
     }
@@ -158,6 +264,9 @@ FollowStep PathFollower::Update(FollowState& state, IMoveTracer& tracer, MoverSt
             delta = delta * (maxDelta / deltaLen);
         }
         velocity = Flat(state.velocity + delta);
+        // Keep the exact takeoff position even on a slow server frame.
+        if (approach && dt > 0 && velocity.Length2D() * dt >= distToTarget)
+            velocity = direction * (distToTarget / dt);
     }
 
     const MoveOutcome outcome = GroundMove(tracer, feet, velocity, dt, mover, m_config.mover);

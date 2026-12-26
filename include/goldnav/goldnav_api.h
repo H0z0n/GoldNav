@@ -90,6 +90,12 @@ GOLDNAV_API void GoldNav_StopFollowing(edict_t* entity);
 // entity до её удаления; действует со следующего запроса пути.
 GOLDNAV_API void GoldNav_SetEntityJumpHeight(edict_t* entity, float height);
 
+// Горизонтальная дальность прыжка через провал (0..512, по умолчанию 0).
+GOLDNAV_API void GoldNav_SetEntityJumpLength(edict_t* entity, float length);
+
+// Для текущего запроса движения. Вызывать после успешного MoveEntityTo.
+GOLDNAV_API void GoldNav_SetRunSequence(edict_t* entity, int sequence);
+
 // С какой высоты entity готова спрыгивать (юнитов). Отрицательное значение — вернуть
 // общий предел (cvar goldnav_max_drop).
 GOLDNAV_API void GoldNav_SetEntityMaxDrop(edict_t* entity, float height);

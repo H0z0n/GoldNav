@@ -11,7 +11,7 @@
 namespace goldnav {
 
 constexpr uint32_t kInvalidNodeId = 0xFFFFFFFFu;
-constexpr int kMaxNeighborsPerNode = 8;
+constexpr int kMaxNeighborsPerNode = 20;
 
 struct Neighbor
 {

@@ -198,8 +198,60 @@ static void Test_MultiLevel_GoalOnUpperFloor()
     }
 }
 
+static void Test_GapOrDetour()
+{
+    BoxWorld world;
+    world.AddSolid(Vec3(-256,-256,-32), Vec3(-64,256,0));
+    world.AddSolid(Vec3(64,-256,-32), Vec3(256,256,0));
+    world.AddSolid(Vec3(-64,160,-32), Vec3(64,256,0));
+    const Vec3 from(-168,8,0), to(168,8,0);
+    const auto hull = HullIndex::Standing;
+    NavGrid grid;
+    BuildNav(world, grid, hull, {from, to});
+    PlanConfig config;
+    config.cost.maxJump = 45;
+    auto run = [&](float length) {
+        config.jumpLength = length;
+        return SimulateMove(world, grid, from, to, hull, 200, 0.02f, 10, 1, config);
+    };
+    const auto jump = run(112);
+    GN_CHECK(jump.arrived && jump.maxZ > 44 && jump.maxZ < 46 && jump.minZ > -1);
+    const auto detour = run(111);
+    GN_CHECK(detour.arrived && detour.maxZ < 1 && detour.minZ > -1);
+    GN_CHECK(detour.time > jump.time);
+    const auto disabled = run(0);
+    GN_CHECK(disabled.arrived && disabled.maxZ < 1);
+    config.cost.maxJump = 0;
+    const auto noHeight = run(128);
+    GN_CHECK(noHeight.arrived && noHeight.maxZ < 1);
+    config.cost.maxJump = 45;
+    world.AddSolid(Vec3(-40,-256,90), Vec3(40,256,120));
+    const auto blocked = run(128);
+    GN_CHECK(blocked.arrived && blocked.maxZ < 1);
+}
+
+static void Test_LadderBothWays()
+{
+    BoxWorld world;
+    world.AddSolid(Vec3(-192,-96,-32), Vec3(192,96,0));
+    world.AddSolid(Vec3(0,-96,0), Vec3(192,96,192));
+    const Vec3 low(-120,8,0), high(120,8,192);
+    NavGrid grid;
+    const auto hull = HullIndex::Standing;
+    BuildNav(world, grid, hull, {low, high});
+    PlanConfig config;
+    config.cost.allowDrops = false;
+    config.ladders.push_back({Vec3(-6,-16,0), Vec3(0,16,192)});
+    const auto up = SimulateMove(world, grid, low, high, hull, 180, 0.02f, 10, 1, config);
+    GN_CHECK(up.arrived && Distance(up.finalFeet,high) < 3);
+    const auto down = SimulateMove(world, grid, high, low, hull, 180, 0.02f, 10, 1, config);
+    GN_CHECK(down.arrived && Distance(down.finalFeet,low) < 3);
+}
+
 static void RunAllTests()
 {
+    GN_RUN(Test_GapOrDetour);
+    GN_RUN(Test_LadderBothWays);
     GN_RUN(Test_OpenRoom_StraightLine);
     GN_RUN(Test_AroundWall_GoesThroughGapWithClearance);
     GN_RUN(Test_Unreachable_ReturnsPartialNearGoal);

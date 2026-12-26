@@ -74,10 +74,11 @@
  * @param speed     Скорость, юнитов/с.
  * @param hull      GOLDNAV_HULL_*. AUTO — по bbox entity.
  * @param flags     GOLDNAV_MOVE_*.
+ * @param run_sequence Индекс анимации бега модели. -1 оставляет управление плагину.
  * @return          true, если запрос принят (итог придёт в goldnav_move_finished);
  *                  false — entity невалидна или это игрок.
  */
-native bool:goldnav_move_to(entity, const Float:goal[3], Float:speed = 200.0, hull = GOLDNAV_HULL_AUTO, flags = 0);
+native bool:goldnav_move_to(entity, const Float:goal[3], Float:speed = 200.0, hull = GOLDNAV_HULL_AUTO, flags = 0, run_sequence = -1);
 
 /**
  * Останавливает ведение entity. Безопасно вызывать для любой entity.
@@ -92,6 +93,10 @@ native goldnav_stop_following(entity);
  * Запоминается за entity до её удаления; действует со следующего goldnav_move_to.
  */
 native goldnav_set_jump_height(entity, Float:height);
+
+/* Максимальная горизонтальная дальность прыжка через яму (0..512).
+ * Нужна также положительная высота. По умолчанию отключено. */
+native goldnav_set_jump_length(entity, Float:length);
 
 /**
  * Задаёт, с какой высоты entity готова спрыгивать (юнитов). Отрицательное значение —

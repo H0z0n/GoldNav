@@ -32,7 +32,7 @@
 #include <goldnav>
 
 #define PLUGIN  "GoldNav Chicken"
-#define VERSION "1.1.0-beta"
+#define VERSION "1.2.0-beta"
 #define AUTHOR  "Hozon"
 
 new const CHICKEN_CLASS[] = "goldnav_chicken"

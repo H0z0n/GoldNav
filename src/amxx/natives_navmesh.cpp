@@ -35,6 +35,8 @@ struct GoldNavApi
     void (*MoveEntityAlongPath)(edict_t*, const Vector*, int, float) = nullptr;
     void (*StopFollowing)(edict_t*) = nullptr;
     int (*GetEntityState)(edict_t*) = nullptr;
+    void (*SetRunSequence)(edict_t*, int) = nullptr;
+    void (*SetEntityJumpLength)(edict_t*, float) = nullptr;
     void (*SetEntityJumpHeight)(edict_t*, float) = nullptr;
     void (*SetEntityMaxDrop)(edict_t*, float) = nullptr;
     bool (*IsNavMeshReady)() = nullptr;
@@ -102,6 +104,8 @@ bool BindApi()
     ok = Resolve(api.MoveEntityAlongPath, "GoldNav_MoveEntityAlongPath") && ok;
     ok = Resolve(api.StopFollowing, "GoldNav_StopFollowing") && ok;
     ok = Resolve(api.GetEntityState, "GoldNav_GetEntityState") && ok;
+    ok = Resolve(api.SetRunSequence, "GoldNav_SetRunSequence") && ok;
+    ok = Resolve(api.SetEntityJumpLength, "GoldNav_SetEntityJumpLength") && ok;
     ok = Resolve(api.SetEntityJumpHeight, "GoldNav_SetEntityJumpHeight") && ok;
     ok = Resolve(api.SetEntityMaxDrop, "GoldNav_SetEntityMaxDrop") && ok;
     ok = Resolve(api.IsNavMeshReady, "GoldNav_IsNavMeshReady") && ok;
@@ -233,10 +237,10 @@ cell AMX_NATIVE_CALL native_goldnav_find_path_to_entity(AMX* amx, cell* params)
                          });
 }
 
-// native bool:goldnav_move_to(entity, const Float:goal[3], Float:speed = 200.0, hull = GOLDNAV_HULL_AUTO, flags = 0);
+// native bool:goldnav_move_to(entity, const Float:goal[3], Float:speed = 200.0, hull = GOLDNAV_HULL_AUTO, flags = 0, run_sequence = -1);
 cell AMX_NATIVE_CALL native_goldnav_move_to(AMX* amx, cell* params)
 {
-    enum { arg_entity = 1, arg_goal, arg_speed, arg_hull, arg_flags };
+    enum { arg_entity = 1, arg_goal, arg_speed, arg_hull, arg_flags, arg_sequence };
 
     if (!RequireApi(amx, "goldnav_move_to"))
     {
@@ -250,8 +254,11 @@ cell AMX_NATIVE_CALL native_goldnav_move_to(AMX* amx, cell* params)
     }
 
     const Vector goal = ReadVector(amx, params[arg_goal]);
-    return g_api.MoveEntityTo(entity, &goal, amx_ctof(params[arg_speed]),
-                              static_cast<int>(params[arg_hull]), static_cast<int>(params[arg_flags])) ? 1 : 0;
+    const bool started = g_api.MoveEntityTo(entity, &goal, amx_ctof(params[arg_speed]),
+                              static_cast<int>(params[arg_hull]), static_cast<int>(params[arg_flags]));
+    if (started && params[0] >= arg_sequence * static_cast<cell>(sizeof(cell)) && params[arg_sequence] >= 0)
+        g_api.SetRunSequence(entity, params[arg_sequence]);
+    return started ? 1 : 0;
 }
 
 // native goldnav_move_along_path(entity, const Float:path[], pathLen, Float:speed);
@@ -328,6 +335,22 @@ cell AMX_NATIVE_CALL native_goldnav_set_jump_height(AMX* amx, cell* params)
     return 1;
 }
 
+// native goldnav_set_jump_length(entity, Float:length);
+cell AMX_NATIVE_CALL native_goldnav_set_jump_length(AMX* amx, cell* params)
+{
+    if (!RequireApi(amx, "goldnav_set_jump_length"))
+    {
+        return 0;
+    }
+    edict_t* entity = RequireEntity(amx, "goldnav_set_jump_length", params[1]);
+    if (!entity)
+    {
+        return 0;
+    }
+    g_api.SetEntityJumpLength(entity, amx_ctof(params[2]));
+    return 1;
+}
+
 // native goldnav_set_max_drop(entity, Float:height);
 cell AMX_NATIVE_CALL native_goldnav_set_max_drop(AMX* amx, cell* params)
 {
@@ -384,6 +407,7 @@ AMX_NATIVE_INFO g_NavmeshNatives[] = {
     { "goldnav_move_along_path",     native_goldnav_move_along_path },
     { "goldnav_stop_following",      native_goldnav_stop_following },
     { "goldnav_get_state",           native_goldnav_get_state },
+    { "goldnav_set_jump_length",     native_goldnav_set_jump_length },
     { "goldnav_set_jump_height",     native_goldnav_set_jump_height },
     { "goldnav_set_max_drop",        native_goldnav_set_max_drop },
     { "goldnav_is_ready",            native_goldnav_is_ready },

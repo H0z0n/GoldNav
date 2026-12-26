@@ -9,6 +9,118 @@ namespace goldnav {
 namespace {
 constexpr float kNodeMatchTolerance = 9.0f;
 constexpr size_t kStartCandidates = 12;
+
+// Additional edges are local to this search: hull and abilities vary by entity.
+class TravelGraph : public NavGraphView
+{
+public:
+    TravelGraph(const NavGrid& grid, const ICollisionWorld* world, HullIndex hull, const PlanConfig& cfg)
+        : NavGraphView(grid, VariantOfHull(hull), cfg.cost), grid_(grid), world_(world),
+          hull_(hull), cfg_(cfg), bit_(VariantBit(VariantOfHull(hull)))
+    {
+        if (world_)
+            for (const Ladder& ladder : cfg.ladders)
+                ConnectLadder(ladder);
+    }
+
+    Traversal Action(uint32_t from, uint32_t to) const
+    {
+        const auto& node = grid_.Node(from);
+        for (int d = 0; d < kNavDirCount; ++d)
+            if ((node.edgeMask[d] & bit_) && node.edgeTarget[d] == to)
+                return Traversal::Walk;
+        auto range = ladders_.equal_range(from);
+        for (auto it = range.first; it != range.second; ++it)
+            if (it->second == to) return Traversal::Ladder;
+        return Traversal::Gap;
+    }
+
+    void GetNeighbors(uint32_t id, NeighborList& out) const override
+    {
+        NavGraphView::GetNeighbors(id, out);
+        auto range = ladders_.equal_range(id);
+        for (auto it = range.first; it != range.second; ++it)
+            out.Push(it->second, Distance(NodePosition(id), NodePosition(it->second)) * 1.25f);
+
+        if (id >= grid_.NodeCount() || !world_ || cfg_.jumpLength < 2 * grid_.CellSize() || cfg_.cost.maxJump <= 0) return;
+        const auto& a = grid_.Node(id);
+        for (int d = 0; d < kNavDirCount; ++d)
+        {
+            if ((a.edgeMask[d] & bit_) && a.edgeType[d] != kEdgeDrop) continue;
+            const int dx = kNavDirDx[d], dy = kNavDirDy[d];
+            const float stride = grid_.CellSize() * (NavDirIsDiagonal(d) ? 1.41421356f : 1.0f);
+            // Only jump over missing support, never use a gap to bypass a wall.
+            Vec3 next = a.pos + Vec3(dx * grid_.CellSize(), dy * grid_.CellSize(), 1);
+            if (!Clear(next, next - Vec3(0, 0, cfg_.probe.stepHeight + 2))) continue;
+            for (int n = 2; n * stride <= cfg_.jumpLength; ++n)
+            {
+                uint32_t dest = grid_.FindNodeInColumn(a.gx + dx*n, a.gy + dy*n, a.pos.z, cfg_.probe.stepHeight);
+                if (dest == kInvalidNodeId) continue;
+                const auto& b = grid_.Node(dest);
+                if (!(b.variantMask & bit_) || (b.flags & kNodeDeepWater)) break;
+                const float height = GapArcHeight(a.pos, b.pos, cfg_.cost.maxJump);
+                if (height <= std::fabs(b.pos.z - a.pos.z) * 0.25f) break;
+                Vec3 prev = a.pos;
+                bool clear = true;
+                for (int i = 1; i <= kArcSamples; ++i)
+                {
+                    const Vec3 p = JumpPosition(a.pos, b.pos, height, static_cast<float>(i) / kArcSamples);
+                    if (!Clear(prev, p)) { clear = false; break; }
+                    prev = p;
+                }
+                if (clear)
+                {
+                    const float duration = GapDuration(height, cfg_.gravity);
+                    out.Push(dest, std::max(Distance(a.pos, b.pos), duration * cfg_.speed));
+                }
+                break;
+            }
+        }
+    }
+
+private:
+    bool Clear(const Vec3& a, const Vec3& b) const
+    {
+        HullTrace trace;
+        world_->TraceHull(a, b, hull_, trace);
+        return trace.Clear();
+    }
+
+    void ConnectLadder(const Ladder& ladder)
+    {
+        const Vec3 mid = (ladder.mins + ladder.maxs) * 0.5f;
+        const Vec3 size = ladder.maxs - ladder.mins;
+        const Vec3 axis = size.x < size.y ? Vec3(1,0,0) : Vec3(0,1,0);
+        const float reach = GetHullDef(hull_).halfWidth + grid_.CellSize() + 12;
+        std::vector<uint32_t> lows, highs;
+        const int variant = VariantOfHull(hull_);
+        grid_.FindNearbyNodes(Vec3(mid.x, mid.y, ladder.mins.z), variant, reach + 36, 1, 64, lows);
+        grid_.FindNearbyNodes(Vec3(mid.x, mid.y, ladder.maxs.z), variant, reach + 36, 1, 64, highs);
+        for (auto low : lows)
+        {
+            const Vec3 a = NodePosition(low);
+            if (std::fabs(a.z - ladder.mins.z) > 36 || Distance2D(a, mid) > reach) continue;
+            for (auto high : highs)
+            {
+                const Vec3 b = NodePosition(high);
+                if (b.z - a.z <= cfg_.probe.stepHeight || std::fabs(b.z - ladder.maxs.z) > 36 ||
+                    Distance2D(b, mid) > reach || Dot(a-mid, axis) * Dot(b-mid, axis) > 0) continue;
+                const Vec3 bend(a.x, a.y, b.z);
+                if (!Clear(a, bend) || !Clear(bend, b)) continue;
+                ladders_.emplace(low, high);
+                ladders_.emplace(high, low);
+                return;
+            }
+        }
+    }
+
+    const NavGrid& grid_;
+    const ICollisionWorld* world_;
+    HullIndex hull_;
+    const PlanConfig& cfg_;
+    uint8_t bit_;
+    std::unordered_multimap<uint32_t, uint32_t> ladders_;
+};
 } // namespace
 
 uint32_t NavPathPlanner::FindStartNode(const NavGrid& grid, const ICollisionWorld* world, const Vec3& fromFeet,
@@ -85,7 +197,7 @@ PlanResult NavPathPlanner::Plan(const NavGrid& grid, const ICollisionWorld* worl
         return result;
     }
 
-    const NavGraphView view(grid, variant, config.cost);
+    const TravelGraph view(grid, world, hull, config);
     AStarOptions options;
     options.allowPartial = config.allowPartial;
     options.maxExpansions = config.maxExpansions;
@@ -105,7 +217,12 @@ PlanResult NavPathPlanner::Plan(const NavGrid& grid, const ICollisionWorld* worl
     // на том же участке, но и не обязан держаться дальше smoothWallDist: на открытом
     // месте путь идёт с запасом от углов, в узком коридоре — как есть.
     const std::vector<uint32_t>& nodes = m_nodePath;
+    std::vector<Traversal> actions(nodes.size(), Traversal::Walk);
+    for (size_t i = 1; i < nodes.size(); ++i)
+        actions[i] = view.Action(nodes[i-1], nodes[i]);
     const DirectPathPredicate canGoDirect = [&](size_t from, size_t toIndex) {
+        for (size_t i = from + 1; i <= toIndex; ++i)
+            if (actions[i] != Traversal::Walk) return false;
         uint8_t rawMin = kMaxWallDist;
         uint8_t rawFlags = grid.Node(nodes[toIndex]).flags;
         for (size_t i = from + 1; i < toIndex; ++i)
@@ -129,11 +246,21 @@ PlanResult NavPathPlanner::Plan(const NavGrid& grid, const ICollisionWorld* worl
         // Стартовый узел пропускаем: entity уже рядом с ним, и возврат к центру
         // клетки выглядел бы как рывок назад. Оставляем его, только если он вплотную
         // к стене — тогда срезать мимо него рискованно.
-        if (i == 0 && kept.size() > 1 && grid.Node(nodes[0]).wallDist[variant] >= 1)
+        if (i == 0 && kept.size() > 1 && actions[1] == Traversal::Walk && grid.Node(nodes[0]).wallDist[variant] >= 1)
         {
             continue;
         }
-        result.points.push_back(grid.Node(nodes[kept[i]]).pos);
+        const size_t index = kept[i];
+        const Vec3 target = grid.Node(nodes[index]).pos;
+        if (actions[index] == Traversal::Ladder)
+        {
+            const Vec3 start = result.points.back();
+            const Vec3 low = start.z < target.z ? start : target;
+            result.points.emplace_back(low.x, low.y, std::max(start.z, target.z));
+            result.actions.push_back(Traversal::Ladder);
+        }
+        result.points.push_back(target);
+        result.actions.push_back(actions[index]);
     }
 
     // --- Точная конечная точка ---
@@ -159,6 +286,7 @@ PlanResult NavPathPlanner::Plan(const NavGrid& grid, const ICollisionWorld* worl
         result.points.push_back(grid.Node(result.endNode).pos);
     }
 
+    result.actions.resize(result.points.size(), Traversal::Walk);
     return result;
 }
 

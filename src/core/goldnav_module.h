@@ -50,6 +50,8 @@ public:
 
     void SetMoveCallback(GoldNavMoveCallback callback) { m_callback = callback; }
 
+    void SetEntityJumpLength(edict_t* ent, float length);
+    void SetRunSequence(edict_t* ent, int sequence);
     void SetEntityJumpHeight(edict_t* ent, float height);
     void SetEntityMaxDrop(edict_t* ent, float height);
 
@@ -76,6 +78,15 @@ private:
         int hullType = GOLDNAV_HULL_AUTO;
         int flags = 0;
 
+        int runSequence = -1;
+        bool replanOnLanding = false;
+        float sequenceRate = 0;
+        float runFrame = 0;
+        int previousSequence = -1;
+        int runModel = 0;
+        int savedSequence = -1;
+        float savedRate = 0, savedFrame = 0;
+        void Animate(edict_t* ent, bool running);
         FollowState follow;
         MoverState mover;
         Vec3 lastFeet;
@@ -94,6 +105,7 @@ private:
     struct EntityParams
     {
         int serial = 0;
+        float jumpLength = 0;
         float jumpHeight = 0.0f;
         float maxDrop = -1.0f; // < 0 — общий предел
     };
@@ -104,6 +116,7 @@ private:
         int state;
     };
 
+    std::vector<Ladder> m_ladders;
     NavLayerData& LayerMutable(NavLayer layer) { return m_layers[static_cast<size_t>(layer)]; }
     NavLayerData& EnsureLayer(NavLayer layer);
     void StartLayer(NavLayerData& data, NavLayer layer);

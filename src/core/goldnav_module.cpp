@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <studio.h>
 #include <meta_api.h>
 #include <util.h> // ENTINDEX/INDEXENT
 
@@ -65,6 +67,19 @@ void GoldNavModule::StartLayer(NavLayerData& data, NavLayer layer)
 
     std::vector<Vec3> seeds;
     CollectSeedPoints(seeds);
+    for (const auto& ladder : m_ladders)
+    {
+        Vec3 center = (ladder.mins + ladder.maxs) * 0.5f;
+        const Vec3 size = ladder.maxs - ladder.mins;
+        for (float offset : {-32.0f, 32.0f})
+        {
+            Vec3 side = center + (size.x < size.y ? Vec3(offset,0,0) : Vec3(0,offset,0));
+            side.z = ladder.maxs.z + 8;
+            seeds.push_back(side);
+            side.z = ladder.mins.z + 18;
+            seeds.push_back(side);
+        }
+    }
 
     size_t accepted = 0;
     for (const Vec3& seed : seeds)
@@ -169,6 +184,13 @@ void GoldNavModule::OnServerActivate()
         m_tracker.InitialScan(m_obstacles, [this](int entIndex) { return IsBeingMoved(entIndex); });
     }
 
+    m_ladders.clear();
+    for (int i = 1; i < gpGlobals->maxEntities; ++i)
+    {
+        edict_t* e = INDEXENT(i);
+        if (e && !e->free && e->v.classname && !std::strcmp(STRING(e->v.classname), "func_ladder"))
+            m_ladders.push_back({FromEngine(e->v.absmin), FromEngine(e->v.absmax)});
+    }
     m_active = true;
     // Основной слой (хуллы 32x32) нужен почти всем — строим сразу. Остальные — по
     // первому запросу.
@@ -307,6 +329,66 @@ float GoldNavModule::JumpHeightOf(const edict_t* ent) const
     return std::min(params->jumpHeight, ConfigMaxJump());
 }
 
+void GoldNavModule::SetEntityJumpLength(edict_t* ent, float length)
+{
+    if (EntityParams* params = ParamsFor(ent))
+        params->jumpLength = length > 0 ? std::min(length, 512.0f) : 0;
+}
+
+void GoldNavModule::SetRunSequence(edict_t* ent, int sequence)
+{
+    if (!IsValidEntity(ent) || !ent->v.modelindex || sequence < 0) return;
+    auto it = m_agents.find(ENTINDEX(ent));
+    if (it == m_agents.end() || it->second.serial != ent->serialnumber) return;
+    auto* hdr = static_cast<studiohdr_t*>(g_engfuncs.pfnGetModelPtr(ent));
+    if (hdr && std::memcmp(&hdr->id, "IDST", 4) == 0 && sequence < hdr->numseq)
+    {
+        const auto* sequences = reinterpret_cast<const mstudioseqdesc_t*>(
+            reinterpret_cast<const char*>(hdr) + hdr->seqindex);
+        const auto& seq = sequences[sequence];
+        if (it->second.previousSequence != sequence)
+            it->second.runFrame = 0;
+        it->second.runSequence = sequence;
+        it->second.runModel = ent->v.modelindex;
+        it->second.sequenceRate = seq.numframes > 1 ? 256.0f * seq.fps / (seq.numframes - 1) : 0;
+    }
+}
+
+void GoldNavModule::Agent::Animate(edict_t* ent, bool running)
+{
+    if (runSequence < 0) return;
+    if (runModel != ent->v.modelindex)
+    {
+        runSequence = savedSequence = -1;
+        return;
+    }
+    if (running && savedSequence < 0)
+    {
+        savedSequence = ent->v.sequence;
+        savedRate = ent->v.framerate;
+        savedFrame = ent->v.frame;
+        ent->v.sequence = runSequence;
+        ent->v.frame = runFrame;
+        ent->v.framerate = 1;
+        ent->v.animtime = gpGlobals->time;
+    }
+    else if (running)
+    {
+        const float elapsed = std::max(0.0f, gpGlobals->time - ent->v.animtime);
+        ent->v.frame = std::fmod(ent->v.frame + elapsed * sequenceRate, 256.0f);
+        ent->v.animtime = gpGlobals->time;
+    }
+    else if (savedSequence >= 0)
+    {
+        runFrame = ent->v.frame;
+        ent->v.sequence = savedSequence;
+        ent->v.frame = savedFrame;
+        ent->v.framerate = savedRate;
+        ent->v.animtime = gpGlobals->time;
+        savedSequence = -1;
+    }
+}
+
 void GoldNavModule::SetEntityJumpHeight(edict_t* ent, float height)
 {
     if (EntityParams* params = ParamsFor(ent))
@@ -332,8 +414,10 @@ PlanConfig GoldNavModule::MakePlanConfig(int flags, const edict_t* ent) const
     config.probe.maxDrop = ConfigMaxDrop();
     config.cost.allowDrops = (flags & GOLDNAV_MOVE_NO_DROP) == 0;
     config.cost.maxJump = JumpHeightOf(ent);
+    if (ent) config.ladders = m_ladders;
 
     const EntityParams* params = ParamsOf(ent);
+    if (params) config.jumpLength = params->jumpLength;
     if (params && params->maxDrop >= 0.0f)
     {
         config.cost.maxDrop = params->maxDrop;
@@ -421,13 +505,43 @@ GoldNavModule::Agent* GoldNavModule::BeginAgent(edict_t* ent, int& outIndex)
     }
 
     Agent& agent = m_agents[outIndex];
+    // A following plugin may refresh its goal several times a second.
+    const bool continuing = agent.serial == ent->serialnumber && agent.state == GOLDNAV_STATE_MOVING &&
+                            agent.hasLastFeet && agent.mover.onGround;
+    const Vec3 carry = continuing ? agent.follow.velocity : Vec3();
+    if (agent.serial == ent->serialnumber) agent.Animate(ent, false);
+    const int previous = continuing && agent.runModel == ent->v.modelindex ? agent.runSequence : -1;
+    const float phase = agent.runFrame;
     agent = Agent();
+    agent.previousSequence = previous;
+    agent.runFrame = phase;
+    agent.follow.velocity = carry;
     agent.serial = ent->serialnumber;
     return &agent;
 }
 
 bool GoldNavModule::MoveEntityTo(edict_t* ent, const Vec3& goal, float speed, int hullType, int flags)
 {
+    // A moving target can change during a jump or a climb. Finish the crossing first.
+    if (IsValidEntity(ent))
+    {
+        auto it = m_agents.find(ENTINDEX(ent));
+        if (it != m_agents.end() && it->second.serial == ent->serialnumber &&
+            it->second.state == GOLDNAV_STATE_MOVING &&
+            it->second.follow.Action(it->second.follow.currentIndex) != Traversal::Walk)
+        {
+            Agent& current = it->second;
+            current.goal = goal;
+            current.speed = speed > 1 ? speed : 1;
+            current.flags = flags;
+            current.hullType = hullType;
+            current.goalSeeded = current.startSeeded = false;
+            current.replanOnLanding = true;
+            current.Animate(ent, false);
+            current.runSequence = -1;
+            return true;
+        }
+    }
     int index = 0;
     Agent* agent = BeginAgent(ent, index);
     if (!agent)
@@ -462,6 +576,7 @@ void GoldNavModule::SetEntityPath(edict_t* ent, const std::vector<Vec3>& path, f
     agent->hullType = GOLDNAV_HULL_AUTO;
     agent->flags = 0;
     agent->follow.SetPath(path);
+    agent->follow.jumpHeight = JumpHeightOf(ent);
     agent->state = GOLDNAV_STATE_MOVING;
 }
 
@@ -479,6 +594,8 @@ void GoldNavModule::StopEntity(edict_t* ent)
         return;
     }
 
+    if (it->second.serial != ent->serialnumber) return;
+    it->second.Animate(ent, false);
     if (it->second.state == GOLDNAV_STATE_MOVING)
     {
         HaltEntity(ent);
@@ -546,6 +663,7 @@ void GoldNavModule::CollectActivePaths(std::vector<std::vector<Vec3>>& outPaths)
 
 void GoldNavModule::FinishAgent(int entIndex, edict_t* ent, Agent& agent, int state)
 {
+    if (ent) agent.Animate(ent, false);
     agent.state = state;
     agent.follow.Reset();
     if (ent)
@@ -585,6 +703,14 @@ void GoldNavModule::PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& 
     const Vec3 feet = FromEngine(ent->v.origin) + hull.feetOffset;
 
     PlanConfig config = MakePlanConfig(agent.flags, ent);
+    config.speed = agent.speed;
+    config.gravity = ConfigGravity() * (ent->v.gravity > 0 ? ent->v.gravity : 1);
+    if (config.jumpLength > 0 && !agent.goalSeeded)
+    {
+        agent.goalSeeded = true;
+        layer.generator.AddSeed(agent.goal);
+        if (!layer.generator.IsIdle()) return;
+    }
     PlanResult plan = m_planner.Plan(layer.grid, &m_navWorld, feet, agent.goal, planHull, config);
 
     if (plan.status == PlanStatus::NoStartNode || plan.status == PlanStatus::NoGoalNode)
@@ -633,7 +759,10 @@ void GoldNavModule::PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& 
         return;
     }
 
+    agent.replanOnLanding = false;
     agent.follow.SetPath(plan.points);
+    agent.follow.actions.swap(plan.actions);
+    agent.follow.jumpHeight = config.cost.maxJump;
     agent.state = GOLDNAV_STATE_MOVING;
     agent.pendingTime = 0.0f;
 }
@@ -682,6 +811,7 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
         PlanAgent(ent, agent, hull);
         if (agent.state != GOLDNAV_STATE_MOVING)
         {
+            agent.Animate(ent, false);
             agent.lastFeet = feet;
             agent.hasLastFeet = true;
             return;
@@ -693,7 +823,7 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
     followerConfig.mover.stepHeight = ConfigStepSize();
     followerConfig.mover.gravity = ConfigGravity() * (ent->v.gravity != 0.0f ? ent->v.gravity : 1.0f);
 
-    agent.follow.jumpHeight = JumpHeightOf(ent);
+    const bool walking = agent.follow.Action(agent.follow.currentIndex) == Traversal::Walk;
 
     EntityMoveTracer tracer(ent, hull.feetOffset);
     const FollowStep step = m_follower.Update(agent.follow, tracer, agent.mover, feet, agent.speed, frameTime);
@@ -702,6 +832,7 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
     {
         ApplyFollowStep(ent, hull, step, agent.mover, (agent.flags & GOLDNAV_MOVE_NO_TURN) == 0, frameTime);
     }
+    agent.Animate(ent, walking && agent.mover.onGround && step.speed > 1 && step.result == FollowResult::Moving);
     agent.lastFeet = step.feet;
     agent.hasLastFeet = true;
 
@@ -709,6 +840,13 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
     if (agent.sinceReplan > kReplanForgetTime)
     {
         agent.replans = 0;
+    }
+
+    if (agent.replanOnLanding && agent.mover.onGround &&
+        agent.follow.Action(agent.follow.currentIndex) == Traversal::Walk)
+    {
+        agent.state = GOLDNAV_STATE_PENDING;
+        return;
     }
 
     switch (step.result)
@@ -783,7 +921,12 @@ void GoldNavModule::OnStartFrame(float frameTime)
         m_navChanged = false;
         for (auto& entry : m_agents)
         {
-            if (entry.second.state == GOLDNAV_STATE_MOVING)
+            if (entry.second.state != GOLDNAV_STATE_MOVING) continue;
+            if (entry.second.follow.Action(entry.second.follow.currentIndex) != Traversal::Walk)
+            {
+                entry.second.replanOnLanding = true;
+            }
+            else
             {
                 entry.second.state = GOLDNAV_STATE_PENDING; // перепланирует в этом же кадре
                 entry.second.pendingTime = 0.0f;
@@ -923,6 +1066,16 @@ void GoldNav_MoveEntityAlongPath(edict_t* entity, const Vector* path, int pathLe
 void GoldNav_StopFollowing(edict_t* entity)
 {
     GoldNavModule::Instance().StopEntity(entity);
+}
+
+void GoldNav_SetEntityJumpLength(edict_t* entity, float length)
+{
+    GoldNavModule::Instance().SetEntityJumpLength(entity, length);
+}
+
+void GoldNav_SetRunSequence(edict_t* entity, int sequence)
+{
+    GoldNavModule::Instance().SetRunSequence(entity, sequence);
 }
 
 void GoldNav_SetEntityJumpHeight(edict_t* entity, float height)

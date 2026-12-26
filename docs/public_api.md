@@ -5,10 +5,11 @@
 Заголовок — `pawn/include/goldnav.inc`, пример — `pawn/examples/goldnav_chicken.sma`.
 
 ```pawn
-native bool:goldnav_move_to(entity, const Float:goal[3], Float:speed = 200.0, hull = GOLDNAV_HULL_AUTO, flags = 0);
+native bool:goldnav_move_to(entity, const Float:goal[3], Float:speed = 200.0, hull = GOLDNAV_HULL_AUTO, flags = 0, run_sequence = -1);
 native goldnav_stop_following(entity);
 native goldnav_get_state(entity);                       // GOLDNAV_STATE_*
 native goldnav_set_jump_height(entity, Float:height);   // как высоко запрыгивает (0 — не прыгает)
+native goldnav_set_jump_length(entity, Float:length);  // дальность через проём, 0..512
 native goldnav_set_max_drop(entity, Float:height);      // с какой высоты спрыгивает (< 0 — общий предел)
 native bool:goldnav_is_ready(hull = GOLDNAV_HULL_STANDING);
 
@@ -68,7 +69,28 @@ forward goldnav_move_finished(entity, result);          // ARRIVED или FAILED
 - Рекомендуемый movetype — `MOVETYPE_PUSHSTEP` (клиент плавно интерполирует движение).
 - Пока GoldNav ведёт entity, он сам меняет её `origin`, держит `velocity` нулевой и
   `FL_ONGROUND` взведённым; поворачивает `angles[1]` по ходу движения.
-- Анимацию (sequence/framerate) выставляет ваш плагин.
+- При `run_sequence = -1` анимацией управляет плагин. Для бега передайте индекс
+  последовательности своей модели. При остановке, прыжке и на лестнице GoldNav
+  возвращает прежнюю анимацию. У `models/hostage.mdl` бег имеет индекс 2.
+
+### Пример движения через проём
+
+```pawn
+goldnav_set_jump_height(ent, 45.0)
+goldnav_set_jump_length(ent, 128.0)
+goldnav_move_to(ent, goal, 200.0, GOLDNAV_HULL_AUTO, GOLDNAV_MOVE_NO_DROP, 2)
+```
+
+Дальность измеряется в юнитах по горизонтали между точками отрыва и приземления.
+Она зависит от сетки и размеров hull. На обеих сторонах нужна опора, перепад
+допускается в пределах ступеньки. Планировщик проверяет дугу по восьми направлениям
+и сравнивает стоимость прыжка с обходом. Для запрета спрыгивания на дно ставьте
+`GOLDNAV_MOVE_NO_DROP`. Нулевая дальность сохраняет прыжки на уступы.
+
+Вертикальные `func_ladder` с доступными входом и выходом используются автоматически
+в обе стороны. Во время перехода новая цель применяется после выхода на опору.
+Специальные переходы планирует `goldnav_move_to`. Список координат из
+`goldnav_find_path` не содержит команд для прыжка или лестницы.
 
 ## C API (для Metamod-плагинов)
 
@@ -87,3 +109,22 @@ STL-типов через границу DLL.
 по именам. Поэтому файлы можно класть в стандартные папки, порядок загрузки не важен.
 Если `goldnav_mm` не загружен или версии не совпадают: `goldnav_is_ready()` вернёт 0,
 остальные натусы запишут ошибку в лог AMXX. Обновляйте оба файла вместе.
+
+
+### Как поставить модель на землю
+
+Для стандартной `models/hostage.mdl` начало координат находится у ступней. После
+SetModel задайте размер и поместите origin на уровне пола с небольшим зазором.
+
+```pawn
+engfunc(EngFunc_SetSize, ent, Float:{-16.0,-16.0,0.0}, Float:{16.0,16.0,72.0})
+set_pev(ent, pev_movetype, MOVETYPE_PUSHSTEP)
+```
+
+У модели с началом координат в центре границы по Z могут быть другими.
+GoldNav использует фактический bbox entity для привязки к поверхности.
+
+Пример `pawn/examples/goldnav_hostage.sma` требует fakemeta и права ADMIN_RCON.
+Наведитесь на свободный пол, выполните `gn_spawn`, затем укажите цель прицелом и
+выполните `gn_go`. Команда `gn_remove` удаляет тестовую entity. Серверная
+переменная `gn_jump_length` задаёт дальность для следующего маршрута.

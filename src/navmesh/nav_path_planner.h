@@ -11,6 +11,7 @@
 #pragma once
 
 #include <vector>
+#include "traversal.h"
 #include "nav_grid.h"
 #include "nav_probe.h"
 #include "hull_filtered_graph_view.h"
@@ -34,6 +35,10 @@ struct PlanConfig
     float goalSearchRadius = 1024.0f;
     ProbeConfig probe;
     NavCostConfig cost;
+    float speed = 200.0f;
+    float gravity = 800.0f;
+    float jumpLength = 0.0f;
+    std::vector<Ladder> ladders;
     uint8_t smoothWallDist = 2;   // сколько клеток от стен держит срезанный путь на открытом месте
     size_t smoothLookahead = 48;
     size_t maxExpansions = 0;
@@ -42,6 +47,7 @@ struct PlanConfig
 
 struct PlanResult
 {
+    std::vector<Traversal> actions; // incoming segment for each point
     PlanStatus status = PlanStatus::NoPath;
     std::vector<Vec3> points; // feet-позиции, по которым идти (без стартовой)
     uint32_t startNode = kInvalidNodeId;

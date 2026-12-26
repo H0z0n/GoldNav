@@ -69,7 +69,10 @@ void ApplyFollowStep(edict_t* ent, const EntityHullInfo& hull, const FollowStep&
         const float delta = WrapDegrees(wanted - ent->v.angles.y);
         const float maxTurn = kTurnRateDegPerSec * frameTime;
 
-        float turn = delta;
+        // Ease into the new heading instead of snapping across small steering changes.
+        // Keep the legacy i386 ABI: expf on the release builder needs GLIBC_2.27.
+        const float blend = static_cast<float>(1.0 - std::exp(-18.0 * frameTime));
+        float turn = delta * blend;
         if (turn > maxTurn) turn = maxTurn;
         if (turn < -maxTurn) turn = -maxTurn;
 
