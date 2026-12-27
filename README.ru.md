@@ -23,7 +23,7 @@ AMXX-натусы: любая entity (кроме игроков) идёт в у�
 
 Обновите модули Metamod и AMXX вместе с `goldnav.inc`. Все 10 автоматических тестов прошли на Windows и Linux. Пять сцен проверены на локальном HLDS под Windows.
 
-[Windows](https://github.com/H0z0n/GoldNav/releases/tag/v1.3.0-dev-windows) · [Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.3.0-dev-linux) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
+[Скачать для Windows и Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.3.0-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
 
 ## Что нового в 1.2
 

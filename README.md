@@ -23,7 +23,7 @@ Version: **1.3.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me
 
 Update both the Metamod and AMXX modules along with `goldnav.inc`. All 10 automated tests passed on Windows and Linux. All five scenes were tested on a local Windows HLDS server.
 
-[Windows](https://github.com/H0z0n/GoldNav/releases/tag/v1.3.0-dev-windows) · [Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.3.0-dev-linux) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
+[Download for Windows and Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.3.0-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
 
 ## What's new in 1.2
 
