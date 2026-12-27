@@ -47,6 +47,7 @@ struct PlanConfig
 
 struct PlanResult
 {
+    std::vector<int> ladderIds;
     std::vector<Traversal> actions; // incoming segment for each point
     PlanStatus status = PlanStatus::NoPath;
     std::vector<Vec3> points; // feet-позиции, по которым идти (без стартовой)

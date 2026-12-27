@@ -1,4 +1,5 @@
 #include "goldnav_module.h"
+#include "pathfollower/crowd.h"
 
 #include <algorithm>
 #include <cmath>
@@ -167,6 +168,8 @@ void GoldNavModule::TickGeneration()
 
 void GoldNavModule::OnServerActivate()
 {
+    m_paths = m_frames = 0;
+    m_frameMs = 0;
     m_agents.clear();
     m_finished.clear();
     for (NavLayerData& data : m_layers)
@@ -189,7 +192,7 @@ void GoldNavModule::OnServerActivate()
     {
         edict_t* e = INDEXENT(i);
         if (e && !e->free && e->v.classname && !std::strcmp(STRING(e->v.classname), "func_ladder"))
-            m_ladders.push_back({FromEngine(e->v.absmin), FromEngine(e->v.absmax)});
+            m_ladders.push_back({FromEngine(e->v.absmin), FromEngine(e->v.absmax), i});
     }
     m_active = true;
     // Основной слой (хуллы 32x32) нужен почти всем — строим сразу. Остальные — по
@@ -354,39 +357,355 @@ void GoldNavModule::SetRunSequence(edict_t* ent, int sequence)
     }
 }
 
-void GoldNavModule::Agent::Animate(edict_t* ent, bool running)
+bool GoldNavModule::SetAnimation(edict_t* ent, int slot, int sequence, const char* name, float rate)
 {
-    if (runSequence < 0) return;
-    if (runModel != ent->v.modelindex)
+    if (slot < 0 || slot >= GN_ANIM_COUNT || !std::isfinite(rate) || rate <= 0 ||
+        !IsValidEntity(ent) || !ent->v.modelindex || ENTINDEX(ent) <= gpGlobals->maxClients) return false;
+    auto* hdr = static_cast<studiohdr_t*>(g_engfuncs.pfnGetModelPtr(ent));
+    if (!hdr || std::memcmp(&hdr->id, "IDST", 4)) return false;
+    const auto* seq = reinterpret_cast<const mstudioseqdesc_t*>(
+        reinterpret_cast<const char*>(hdr) + hdr->seqindex);
+    if (name)
     {
-        runSequence = savedSequence = -1;
+        for (sequence = 0; sequence < hdr->numseq; ++sequence)
+            if (!std::strncmp(seq[sequence].label, name, sizeof(seq[sequence].label))) break;
+    }
+    if (sequence < -1 || sequence >= hdr->numseq) return false;
+    auto& anim = ParamsFor(ent)->animations[slot];
+    anim = Animation();
+    if (sequence >= 0)
+    {
+        const auto& s = seq[sequence];
+        anim.sequence = sequence;
+        anim.model = ent->v.modelindex;
+        anim.rate = rate;
+        if (s.numframes > 1)
+        {
+            anim.fps = 256 * s.fps / (s.numframes - 1);
+            anim.groundSpeed = FromEngine(s.linearmovement).Length() * s.fps / (s.numframes - 1);
+        }
+    }
+    return true;
+}
+
+void GoldNavModule::Agent::Animate(edict_t* ent, bool running, int slot, float speed)
+{
+    const auto* params = GoldNavModule::Instance().ParamsOf(ent);
+    Animation anim;
+    if (running && slot == GN_ANIM_IDLE)
+        slot = speed < 120 ? GN_ANIM_WALK : GN_ANIM_RUN;
+    if (params) anim = params->animations[slot];
+    if (running && (slot == GN_ANIM_WALK || slot == GN_ANIM_RUN || slot == GN_ANIM_CROUCH))
+    {
+        if (params && anim.sequence < 0) anim = params->animations[GN_ANIM_RUN];
+        if (runSequence >= 0) anim = {runSequence, runModel, sequenceRate, 1, 0};
+        if (anim.groundSpeed > 1)
+            anim.rate *= std::clamp(speed / anim.groundSpeed, 0.35f, 2.0f);
+    }
+    if (anim.model != ent->v.modelindex || anim.sequence < 0)
+    {
+        if (savedSequence >= 0)
+        {
+            if (playing == runSequence) runFrame = ent->v.frame;
+            ent->v.sequence = savedSequence;
+            ent->v.frame = savedFrame;
+            ent->v.framerate = savedRate;
+            ent->v.animtime = gpGlobals->time;
+            playing = savedSequence = -1;
+        }
         return;
     }
-    if (running && savedSequence < 0)
+    if (savedSequence < 0)
     {
         savedSequence = ent->v.sequence;
         savedRate = ent->v.framerate;
         savedFrame = ent->v.frame;
-        ent->v.sequence = runSequence;
-        ent->v.frame = runFrame;
-        ent->v.framerate = 1;
-        ent->v.animtime = gpGlobals->time;
     }
-    else if (running)
+    if (playing != anim.sequence || ent->v.sequence != playing)
     {
-        const float elapsed = std::max(0.0f, gpGlobals->time - ent->v.animtime);
-        ent->v.frame = std::fmod(ent->v.frame + elapsed * sequenceRate, 256.0f);
-        ent->v.animtime = gpGlobals->time;
+        if (playing == runSequence && playing >= 0) runFrame = ent->v.frame;
+        ent->v.sequence = playing = anim.sequence;
+        ent->v.frame = playing == runSequence ? runFrame : 0;
     }
-    else if (savedSequence >= 0)
+    else
     {
-        runFrame = ent->v.frame;
-        ent->v.sequence = savedSequence;
-        ent->v.frame = savedFrame;
-        ent->v.framerate = savedRate;
-        ent->v.animtime = gpGlobals->time;
-        savedSequence = -1;
+        const float dt = std::max(0.0f, gpGlobals->time - ent->v.animtime);
+        ent->v.frame = std::fmod(ent->v.frame + dt * anim.fps * anim.rate, 256.0f);
     }
+    ent->v.framerate = anim.rate;
+    ent->v.animtime = gpGlobals->time;
+}
+
+void GoldNavModule::Emit(int id, const Agent& a, int event, int other, float value)
+{
+    m_finished.push_back({id, a.serial, a.request, event, other, value});
+}
+
+bool GoldNavModule::SetCrowdOption(edict_t* ent, int option, float value)
+{
+    if (!std::isfinite(value) || !IsValidEntity(ent) || ENTINDEX(ent) <= gpGlobals->maxClients) return false;
+    auto& p = *ParamsFor(ent);
+    if (option == 0) p.avoidance = value != 0;
+    else if (option == 1 && value >= 0 && value <= 256) p.space = value;
+    else if (option == 2 && value >= 0 && value <= 100) p.priority = int(value);
+    else return false;
+    return true;
+}
+
+bool GoldNavModule::SurroundEntity(edict_t* ent, edict_t* target, float radius, float speed, int flags)
+{
+    if (!std::isfinite(radius) || radius < 1 || radius > 4096 ||
+        !FollowEntity(ent,target,speed,4,flags)) return false;
+    m_agents.at(ENTINDEX(ent)).radius = radius;
+    return true;
+}
+
+void GoldNavModule::UpdateCrowd()
+{
+    // Snapshot positions before moving anyone. Stable ordering also resolves ties in doorways.
+    std::vector<CrowdBody> bodies;
+    std::unordered_map<int,std::vector<size_t>> groups;
+    std::unordered_map<int,int> ladderOwner;
+    for (int id : m_updateOrder)
+    {
+        auto& a = m_agents.at(id);
+        a.waitLadder = false;
+        a.follow.steering = Vec3();
+        a.follow.pace = 1;
+        if (a.state != GOLDNAV_STATE_MOVING && a.state != GOLDNAV_STATE_PENDING) continue;
+        auto* ent = GoldNav_EdictByIndex(id);
+        if (!IsValidEntity(ent) || ent->serialnumber != a.serial) continue;
+        const auto* p = ParamsOf(ent);
+        const auto hull = ComputeEntityHull(ent);
+        const bool avoid = p && p->avoidance >= 0 ? p->avoidance != 0 : a.radius > 0;
+        if (a.radius > 0) groups[a.target].push_back(bodies.size());
+        if (a.ladder) ladderOwner[a.ladder] = id;
+        bodies.push_back({id, FromEngine(ent->v.origin)+hull.feetOffset, a.velocity,
+                          std::max(p ? p->space : 36.0f,GetHullDef(hull.hull).halfWidth*2),
+                          p ? p->priority : 0, avoid});
+    }
+    for (auto& group : groups)
+    {
+        auto* target = GoldNav_EdictByIndex(group.first);
+        if (!IsValidEntity(target)) continue;
+        const Vec3 center = FromEngine(target->v.origin) + ComputeEntityHull(target).feetOffset;
+        auto& order = group.second;
+        // Keep the cyclic order of the agents. Reserve valid positions before releasing a route.
+        bool refresh = false;
+        for (size_t i : order)
+        {
+            auto& a = m_agents.at(bodies[i].id);
+            if (a.slotCount != order.size() || gpGlobals->time >= a.slotRetry) refresh = true;
+        }
+        if (!refresh) continue;
+        std::sort(order.begin(),order.end(),[&](size_t i,size_t j){
+            const Vec3 a = bodies[i].feet-center, b = bodies[j].feet-center;
+            return std::atan2(a.y,a.x) < std::atan2(b.y,b.x);
+        });
+        const float tau = 6.2831853f;
+        float sx = 0, sy = 0;
+        for (size_t k=0;k<order.size();++k)
+        {
+            const auto& b = bodies[order[k]];
+            const auto& a = m_agents.at(b.id);
+            const Vec3 dir = a.slotValid ? a.slotOffset : b.feet-center;
+            const float angle = std::atan2(dir.y,dir.x)-tau*k/order.size();
+            sx += std::cos(angle);
+            sy += std::sin(angle);
+        }
+        const float base = std::atan2(sy,sx);
+        std::vector<std::pair<Vec3,float>> reserved;
+        for (size_t k=0;k<order.size();++k)
+        {
+            const auto& b = bodies[order[k]];
+            auto& a = m_agents.at(b.id);
+            a.slotCount = order.size();
+            a.slotRetry = gpGlobals->time + 0.45f;
+            const auto hull = ComputeEntityHull(INDEXENT(b.id)).hull;
+            const float angle = base + tau*k/order.size();
+            a.slotValid = false;
+            for (int attempt=0;attempt<36;++attempt)
+            {
+                const int j = attempt%12;
+                const float theta = angle + ((j%2) ? 1 : -1)*((j+1)/2)*tau/12;
+                const float radius = std::max(a.radius,b.space) + (attempt/12)*(b.space+12);
+                const Vec3 offset(std::cos(theta)*radius,std::sin(theta)*radius,0);
+                bool occupied = false;
+                for (auto& slot : reserved)
+                {
+                    const auto d = slot.first-offset;
+                    if (std::max(std::fabs(d.x),std::fabs(d.y)) < (b.space+slot.second)*0.5f)
+                        occupied = true;
+                }
+                if (occupied) continue;
+                Vec3 floor;
+                if (!DropToFloor(m_navWorld,center+offset+Vec3(0,0,18),hull,54,ProbeConfig(),floor)) continue;
+                HullTrace trace;
+                m_navWorld.TraceHull(center+Vec3(0,0,1),floor+Vec3(0,0,1),HullIndex::Point,trace);
+                if (!trace.Clear()) continue;
+                a.slotOffset = floor-center;
+                a.slotValid = true;
+                reserved.emplace_back(offset,b.space);
+                break;
+            }
+        }
+    }
+    for (auto& b : bodies)
+    {
+        if (!b.enabled) continue;
+        auto& a = m_agents.at(b.id);
+        auto& f = a.follow;
+        if (a.holding || !f.active || f.currentIndex >= f.path.size() || f.Action(f.currentIndex)!=Traversal::Walk) continue;
+        const size_t next = f.currentIndex+1;
+        if (next < a.ladderIds.size() && a.ladderIds[next] && Distance2D(b.feet,f.path[f.currentIndex]) < 70)
+        {
+            const int ladder = a.ladderIds[next];
+            if (!ladderOwner.emplace(ladder,b.id).second && ladderOwner[ladder]!=b.id)
+            {
+                a.waitLadder = true;
+                continue;
+            }
+        }
+        const auto steer = AvoidNeighbors(b,bodies,f.path[f.currentIndex],a.speed);
+        if (steer.side.LengthSq() > 0)
+        {
+            auto dir = f.path[f.currentIndex]-b.feet;
+            dir.z=0;
+            const Vec3 test = b.feet+(dir.Normalized()+steer.side).Normalized()*24;
+            ProbeConfig probe;
+            probe.maxDrop = 0;
+            if (ProbeMove(m_navWorld,b.feet,test.x,test.y,ComputeEntityHull(INDEXENT(b.id)).hull,probe).kind == ProbeKind::Walk)
+                f.steering = steer.side;
+        }
+        f.pace = steer.pace;
+    }
+}
+
+bool GoldNavModule::FollowEntity(edict_t* ent, edict_t* target, float speed, float distance, int flags)
+{
+    if (!IsValidEntity(target) || ent == target || ENTINDEX(target) <= 0 ||
+        !std::isfinite(speed) || speed <= 0 || !std::isfinite(distance) || distance < 0) return false;
+    if (!MoveEntityTo(ent, FromEngine(target->v.origin) + ComputeEntityHull(target).feetOffset,
+                      speed, GOLDNAV_HULL_AUTO, flags)) return false;
+    auto& a = m_agents.at(ENTINDEX(ent));
+    a.radius = 0;
+    a.target = ENTINDEX(target);
+    a.pursuitSpeed = a.speed;
+    a.targetSerial = target->serialnumber;
+    a.stopDistance = distance;
+    return true;
+}
+
+bool GoldNavModule::UpdateTarget(int id, edict_t* ent, Agent& a, const Vec3& feet, float dt)
+{
+    auto* target = GoldNav_EdictByIndex(a.target);
+    if (!IsValidEntity(target) || target->serialnumber != a.targetSerial ||
+        ((target->v.flags & FL_CLIENT) && target->v.deadflag != DEAD_NO))
+    {
+        Emit(id, a, GN_LOST, a.target);
+        a.target = 0;
+        FinishAgent(id, ent, a, GOLDNAV_STATE_FAILED);
+        return false;
+    }
+    if (a.follow.Action(a.follow.currentIndex) != Traversal::Walk ||
+        (a.mover.initialized && !a.mover.onGround && a.state == GOLDNAV_STATE_MOVING)) return true;
+    const Vec3 center = FromEngine(target->v.origin) + ComputeEntityHull(target).feetOffset;
+    if (a.radius > 0 && !a.slotValid)
+    {
+        HaltEntity(ent);
+        a.velocity = Vec3();
+        a.Animate(ent,false);
+        return false;
+    }
+    const Vec3 pos = center + (a.radius > 0 ? a.slotOffset : Vec3());
+    const float dist = Distance(feet, pos);
+    // Match the leader instead of repeatedly stopping and accelerating at the radius.
+    a.pursuitSpeed = a.speed;
+    const float gap = dist - a.stopDistance;
+    if (gap < a.speed * 0.4f && std::fabs(feet.z-pos.z) <= ConfigStepSize())
+        a.pursuitSpeed = std::min(a.speed, std::max(18.0f, gap * 5.0f));
+    if (gap <= (a.holding ? 8.0f : 0.5f))
+    {
+        if (!a.holding)
+        {
+            HaltEntity(ent);
+            a.follow = FollowState();
+            a.holding = true;
+            a.velocity = Vec3();
+            a.state = GOLDNAV_STATE_MOVING;
+        }
+        if (a.radius > 0 && !(a.flags & GOLDNAV_MOVE_NO_TURN))
+        {
+            FollowStep idle;
+            idle.feet = feet;
+            idle.facing = (center-feet).Normalized();
+            ApplyFollowStep(ent,ComputeEntityHull(ent),idle,a.mover,true,dt);
+        }
+        a.Animate(ent, false);
+        return false;
+    }
+    a.refresh -= dt;
+    a.retry -= dt;
+    if (a.retry > 0) return false;
+    if (a.holding || (a.refresh <= 0 && (Distance(a.goal, pos) > 12 || !a.follow.active)))
+    {
+        const Vec3 lead = FromEngine(target->v.velocity) * std::min(0.18f, dist / a.speed);
+        a.goal = pos;
+        if (dist > a.stopDistance + 64 && lead.Length() <= 64)
+        {
+            HullTrace trace;
+            m_navWorld.TraceHull(pos, pos + lead, ComputeEntityHull(ent).hull, trace);
+            if (trace.Clear()) a.goal = pos + lead;
+        }
+        a.goalSeeded = a.startSeeded = false;
+        a.refresh = 0.2f;
+        a.holding = false;
+        a.state = GOLDNAV_STATE_PENDING;
+    }
+    return true;
+}
+
+bool GoldNavModule::GetMotion(edict_t* ent, Vector* velocity, Vector* next, float* remaining, int* bits) const
+{
+    if (!velocity || !next || !bits) return false;
+    *velocity = *next = Vector(0,0,0);
+    if (remaining) *remaining = 0;
+    *bits = 0;
+    if (!IsValidEntity(ent)) return false;
+    auto it = m_agents.find(ENTINDEX(ent));
+    if (it == m_agents.end() || it->second.serial != ent->serialnumber) return false;
+    const Agent& a = it->second;
+    *bits = (a.jumping ? 1 : 0) | (a.ladder ? 2 : 0) |
+            (a.stuckUntil > gpGlobals->time ? 4 : 0) | (a.velocity.LengthSq() > 0.01f ? 8 : 0);
+    *velocity = Vector(a.velocity.x,a.velocity.y,a.velocity.z);
+    const auto& f = a.follow;
+    if (!f.active || f.currentIndex >= f.path.size()) return false;
+    const auto& p = f.path[f.currentIndex];
+    *next = Vector(p.x,p.y,p.z);
+    if (remaining)
+    {
+        *remaining = Distance(a.lastFeet,p);
+        for (size_t i=f.currentIndex+1; i<f.path.size(); ++i)
+            *remaining += Distance(f.path[i-1],f.path[i]);
+        if (a.target) *remaining = std::max(0.0f,*remaining-a.stopDistance);
+    }
+    return true;
+}
+
+void GoldNavModule::GetStats(int* counts, float* avg) const
+{
+    if (!counts || !avg) return;
+    std::fill(counts,counts+5,0);
+    for (const auto& entry : m_agents)
+    {
+        const auto& a = entry.second;
+        if (a.state == GOLDNAV_STATE_MOVING && !a.holding) ++counts[0];
+        if (a.state == GOLDNAV_STATE_PENDING) ++counts[1];
+        if (a.target) ++counts[2];
+    }
+    for (const auto& layer : m_layers) counts[3] += static_cast<int>(layer.grid.NodeCount());
+    counts[4] = m_paths;
+    *avg = m_frames ? static_cast<float>(m_frameMs / m_frames) : 0;
 }
 
 void GoldNavModule::SetEntityJumpHeight(edict_t* ent, float height)
@@ -443,6 +762,7 @@ bool GoldNavModule::FindPath(const Vec3& from, const Vec3& to, int hullType, std
     PlanConfig config = MakePlanConfig(0, nullptr);
     config.allowPartial = false;
 
+    ++m_paths;
     PlanResult plan = m_planner.Plan(layer.grid, &m_navWorld, from, to, hull, config);
     if (plan.status == PlanStatus::NoStartNode || plan.status == PlanStatus::NoGoalNode)
     {
@@ -513,6 +833,7 @@ GoldNavModule::Agent* GoldNavModule::BeginAgent(edict_t* ent, int& outIndex)
     const int previous = continuing && agent.runModel == ent->v.modelindex ? agent.runSequence : -1;
     const float phase = agent.runFrame;
     agent = Agent();
+    agent.request = ++m_request;
     agent.previousSequence = previous;
     agent.runFrame = phase;
     agent.follow.velocity = carry;
@@ -531,6 +852,9 @@ bool GoldNavModule::MoveEntityTo(edict_t* ent, const Vec3& goal, float speed, in
             it->second.follow.Action(it->second.follow.currentIndex) != Traversal::Walk)
         {
             Agent& current = it->second;
+            current.target = 0;
+            current.request = ++m_request;
+            current.started = false;
             current.goal = goal;
             current.speed = speed > 1 ? speed : 1;
             current.flags = flags;
@@ -676,7 +1000,18 @@ void GoldNavModule::FinishAgent(int entIndex, edict_t* ent, Agent& agent, int st
             ent->v.flags &= ~FL_ONGROUND;
         }
     }
-    m_finished.push_back(FinishedEvent{ entIndex, state });
+    agent.velocity = Vec3();
+    agent.jumping = agent.airborne = false;
+    agent.ladder = 0;
+    if (agent.target)
+    {
+        agent.pendingTime = 0;
+        agent.retry = 0.5f;
+        agent.state = GOLDNAV_STATE_PENDING;
+        agent.replans = 0;
+        return;
+    }
+    Emit(entIndex, agent, -1, state);
 }
 
 void GoldNavModule::PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& hull)
@@ -711,6 +1046,7 @@ void GoldNavModule::PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& 
         layer.generator.AddSeed(agent.goal);
         if (!layer.generator.IsIdle()) return;
     }
+    ++m_paths;
     PlanResult plan = m_planner.Plan(layer.grid, &m_navWorld, feet, agent.goal, planHull, config);
 
     if (plan.status == PlanStatus::NoStartNode || plan.status == PlanStatus::NoGoalNode)
@@ -762,6 +1098,8 @@ void GoldNavModule::PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& 
     agent.replanOnLanding = false;
     agent.follow.SetPath(plan.points);
     agent.follow.actions.swap(plan.actions);
+    agent.ladderIds.swap(plan.ladderIds);
+    if (agent.started) Emit(entIndex, agent, GN_REPLANNED);
     agent.follow.jumpHeight = config.cost.maxJump;
     agent.state = GOLDNAV_STATE_MOVING;
     agent.pendingTime = 0.0f;
@@ -786,6 +1124,14 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
     const EntityHullInfo hull = ComputeEntityHull(ent);
     const Vec3 feet = FromEngine(ent->v.origin) + hull.feetOffset;
 
+    if (agent.target && !UpdateTarget(entIndex, ent, agent, feet, frameTime)) return;
+
+    if (agent.waitLadder)
+    {
+        agent.velocity = Vec3();
+        agent.Animate(ent,false);
+        return;
+    }
     // Entity переставили извне (телепорт, плагин) — наше представление о её
     // положении и путь больше не годятся.
     if (agent.hasLastFeet && Distance(feet, agent.lastFeet) > kTeleportDistance)
@@ -823,16 +1169,70 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
     followerConfig.mover.stepHeight = ConfigStepSize();
     followerConfig.mover.gravity = ConfigGravity() * (ent->v.gravity != 0.0f ? ent->v.gravity : 1.0f);
 
-    const bool walking = agent.follow.Action(agent.follow.currentIndex) == Traversal::Walk;
+    if (!agent.started)
+    {
+        Emit(entIndex, agent, GN_STARTED);
+        agent.started = true;
+    }
+
 
     EntityMoveTracer tracer(ent, hull.feetOffset);
-    const FollowStep step = m_follower.Update(agent.follow, tracer, agent.mover, feet, agent.speed, frameTime);
+    const float speed = agent.target && agent.follow.Action(agent.follow.currentIndex) == Traversal::Walk
+        ? agent.pursuitSpeed : agent.speed;
+    const FollowStep step = m_follower.Update(agent.follow, tracer, agent.mover, feet, speed, frameTime);
 
     if (step.result != FollowResult::NoPath)
     {
         ApplyFollowStep(ent, hull, step, agent.mover, (agent.flags & GOLDNAV_MOVE_NO_TURN) == 0, frameTime);
     }
-    agent.Animate(ent, walking && agent.mover.onGround && step.speed > 1 && step.result == FollowResult::Moving);
+    const auto& f = agent.follow;
+    const size_t idx = f.currentIndex;
+    const bool climbing = f.Action(idx) == Traversal::Ladder;
+    if (climbing && !agent.ladder && idx < agent.ladderIds.size())
+    {
+        agent.ladder = agent.ladderIds[idx];
+        Emit(entIndex, agent, GN_LADDER_ON, agent.ladder);
+    }
+    if (agent.ladder && !climbing)
+    {
+        Emit(entIndex, agent, GN_LADDER_OFF, agent.ladder);
+        agent.ladder = 0;
+    }
+    if (step.jumped)
+    {
+        Emit(entIndex, agent, GN_JUMPED);
+        agent.jumping = true;
+    }
+    if (!climbing && !agent.mover.onGround)
+    {
+        if (!agent.airborne) agent.peak = feet.z;
+        agent.airborne = true;
+        agent.peak = std::max(agent.peak, step.feet.z);
+    }
+    else if (agent.airborne && agent.mover.onGround)
+    {
+        Emit(entIndex, agent, GN_LANDED, 0, std::max(0.0f,agent.peak-step.feet.z));
+        agent.airborne = agent.jumping = false;
+        agent.landUntil = gpGlobals->time + 0.12f;
+    }
+    agent.velocity = frameTime > 0 ? (step.feet-feet)*(1/frameTime) : Vec3();
+    const int obstacle = step.blocked ? std::max(0,step.blockEntity) : step.touchedEntity;
+    if (obstacle >= 0 && agent.obstacle != obstacle) Emit(entIndex,agent,GN_OBSTACLE,obstacle);
+    agent.obstacle = obstacle;
+    if (step.result == FollowResult::Stuck)
+    {
+        agent.stuckUntil = gpGlobals->time + 0.5f;
+        Emit(entIndex,agent,GN_STUCK,std::max(0,obstacle));
+    }
+    const auto* params = ParamsOf(ent);
+    int slot = GN_ANIM_IDLE;
+    if (climbing) slot = GN_ANIM_CLIMB;
+    else if (agent.airborne) slot = step.jumped || agent.velocity.z > 0 ? GN_ANIM_JUMP : GN_ANIM_FALL;
+    else if (agent.landUntil > gpGlobals->time && params && params->animations[GN_ANIM_LAND].sequence >= 0)
+        slot = GN_ANIM_LAND;
+    else if ((ent->v.flags & FL_DUCKING) && params && params->animations[GN_ANIM_CROUCH].sequence >= 0)
+        slot = GN_ANIM_CROUCH;
+    agent.Animate(ent, step.speed > 1 && step.result == FollowResult::Moving, slot, step.speed);
     agent.lastFeet = step.feet;
     agent.hasLastFeet = true;
 
@@ -913,6 +1313,7 @@ void GoldNavModule::OnStartFrame(float frameTime)
         return;
     }
 
+    const double tick = PlatformNowMs();
     UpdateDynamicObjects();
     TickGeneration();
 
@@ -944,6 +1345,8 @@ void GoldNavModule::OnStartFrame(float frameTime)
             m_updateOrder.push_back(entry.first);
         }
 
+        std::sort(m_updateOrder.begin(),m_updateOrder.end());
+        UpdateCrowd();
         m_updating = true;
         for (int entIndex : m_updateOrder)
         {
@@ -968,17 +1371,21 @@ void GoldNavModule::OnStartFrame(float frameTime)
         }
     }
 
+    m_frameMs += PlatformNowMs() - tick;
+    ++m_frames;
     if (!m_finished.empty())
     {
         // Колбэки — после обхода: обработчик вправе тут же отправить entity дальше.
         std::vector<FinishedEvent> events;
         events.swap(m_finished);
-        if (m_callback)
+        for (const auto& e : events)
         {
-            for (const FinishedEvent& event : events)
-            {
-                m_callback(event.entityIndex, event.state);
-            }
+            auto it = m_agents.find(e.entityIndex);
+            auto* ent = GoldNav_EdictByIndex(e.entityIndex);
+            if (!IsValidEntity(ent) || ent->serialnumber != e.serial ||
+                it == m_agents.end() || it->second.request != e.request) continue;
+            if (e.event < 0) { if (m_callback) m_callback(e.entityIndex, e.other); }
+            else if (m_event) m_event(e.entityIndex, e.event, e.other, e.value);
         }
     }
 }
@@ -1068,6 +1475,19 @@ void GoldNav_StopFollowing(edict_t* entity)
     GoldNavModule::Instance().StopEntity(entity);
 }
 
+void GoldNav_SetEventCallback(GoldNavEventCallback cb) { GoldNavModule::Instance().SetEventCallback(cb); }
+bool GoldNav_SetCrowdOption(edict_t* e,int option,float value)
+{ return GoldNavModule::Instance().SetCrowdOption(e,option,value); }
+bool GoldNav_SurroundEntity(edict_t* e,edict_t* target,float radius,float speed,int flags)
+{ return GoldNavModule::Instance().SurroundEntity(e,target,radius,speed,flags); }
+bool GoldNav_FollowEntity(edict_t* e, edict_t* target, float speed, float radius, int flags)
+{ return GoldNavModule::Instance().FollowEntity(e,target,speed,radius,flags); }
+bool GoldNav_SetAnimation(edict_t* e, int slot, int seq, const char* name, float rate)
+{ return GoldNavModule::Instance().SetAnimation(e,slot,seq,name,rate); }
+bool GoldNav_GetMotion(edict_t* e, Vector* v, Vector* p, float* left, int* bits)
+{ return GoldNavModule::Instance().GetMotion(e,v,p,left,bits); }
+void GoldNav_GetStats(int* counts, float* avg) { GoldNavModule::Instance().GetStats(counts,avg); }
+
 void GoldNav_SetEntityJumpLength(edict_t* entity, float length)
 {
     GoldNavModule::Instance().SetEntityJumpLength(entity, length);
@@ -1106,7 +1526,7 @@ bool GoldNav_IsHullReady(int hullType)
 int GoldNav_GetVersion(void)
 {
     constexpr int kMajor = 1;
-    constexpr int kMinor = 1;
+    constexpr int kMinor = 3;
     constexpr int kPatch = 0;
     return kMajor * 10000 + kMinor * 100 + kPatch;
 }

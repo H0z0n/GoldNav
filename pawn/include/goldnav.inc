@@ -150,3 +150,35 @@ native goldnav_move_along_path(entity, const Float:path[], pathLen, Float:speed)
  * @param result    GOLDNAV_STATE_ARRIVED или GOLDNAV_STATE_FAILED.
  */
 forward goldnav_move_finished(entity, result);
+
+enum {
+    GN_ANIM_IDLE, GN_ANIM_WALK, GN_ANIM_RUN, GN_ANIM_JUMP, GN_ANIM_FALL,
+    GN_ANIM_LAND, GN_ANIM_CLIMB, GN_ANIM_CROUCH, GN_ANIM_COUNT
+};
+
+native bool:goldnav_set_animation(entity, slot, sequence, Float:rate = 1.0);
+native bool:goldnav_set_animation_name(entity, slot, const name[], Float:rate = 1.0);
+native bool:goldnav_set_avoidance(entity, bool:enabled);
+native bool:goldnav_set_personal_space(entity, Float:distance);
+native bool:goldnav_set_avoidance_priority(entity, priority);
+native bool:goldnav_surround_entity(entity, target, Float:radius = 80.0, Float:speed = 200.0, flags = 0);
+native bool:goldnav_follow_entity(entity, target, Float:speed = 200.0, Float:stop_distance = 48.0, flags = 0);
+native bool:goldnav_get_velocity(entity, Float:velocity[3]);
+native Float:goldnav_get_speed(entity);
+native Float:goldnav_get_remaining_distance(entity);
+native bool:goldnav_get_next_point(entity, Float:point[3]);
+native bool:goldnav_is_jumping(entity);
+native bool:goldnav_is_climbing(entity);
+native bool:goldnav_is_stuck(entity);
+native bool:goldnav_is_moving(entity);
+native goldnav_get_stats(&moving, &pending, &following, &nodes, &paths, &Float:avg_ms);
+
+forward goldnav_move_started(entity);
+forward goldnav_jump_started(entity);
+forward goldnav_landed(entity, Float:height);
+forward goldnav_ladder_started(entity, ladder);
+forward goldnav_ladder_finished(entity, ladder);
+forward goldnav_stuck(entity, obstacle);
+forward goldnav_path_recalculated(entity);
+forward goldnav_target_lost(entity, target);
+forward goldnav_obstacle_detected(entity, obstacle);

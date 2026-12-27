@@ -23,7 +23,7 @@ public:
                 ConnectLadder(ladder);
     }
 
-    Traversal Action(uint32_t from, uint32_t to) const
+    Traversal Action(uint32_t from, uint32_t to, int& ladder) const
     {
         const auto& node = grid_.Node(from);
         for (int d = 0; d < kNavDirCount; ++d)
@@ -31,7 +31,7 @@ public:
                 return Traversal::Walk;
         auto range = ladders_.equal_range(from);
         for (auto it = range.first; it != range.second; ++it)
-            if (it->second == to) return Traversal::Ladder;
+            if (it->second.node == to) { ladder = it->second.entity; return Traversal::Ladder; }
         return Traversal::Gap;
     }
 
@@ -40,7 +40,7 @@ public:
         NavGraphView::GetNeighbors(id, out);
         auto range = ladders_.equal_range(id);
         for (auto it = range.first; it != range.second; ++it)
-            out.Push(it->second, Distance(NodePosition(id), NodePosition(it->second)) * 1.25f);
+            out.Push(it->second.node, Distance(NodePosition(id), NodePosition(it->second.node)) * 1.25f);
 
         if (id >= grid_.NodeCount() || !world_ || cfg_.jumpLength < 2 * grid_.CellSize() || cfg_.cost.maxJump <= 0) return;
         const auto& a = grid_.Node(id);
@@ -107,8 +107,8 @@ private:
                     Distance2D(b, mid) > reach || Dot(a-mid, axis) * Dot(b-mid, axis) > 0) continue;
                 const Vec3 bend(a.x, a.y, b.z);
                 if (!Clear(a, bend) || !Clear(bend, b)) continue;
-                ladders_.emplace(low, high);
-                ladders_.emplace(high, low);
+                ladders_.emplace(low, Exit{high, ladder.entity});
+                ladders_.emplace(high, Exit{low, ladder.entity});
                 return;
             }
         }
@@ -119,7 +119,8 @@ private:
     HullIndex hull_;
     const PlanConfig& cfg_;
     uint8_t bit_;
-    std::unordered_multimap<uint32_t, uint32_t> ladders_;
+    struct Exit { uint32_t node; int entity; };
+    std::unordered_multimap<uint32_t, Exit> ladders_;
 };
 } // namespace
 
@@ -217,9 +218,10 @@ PlanResult NavPathPlanner::Plan(const NavGrid& grid, const ICollisionWorld* worl
     // на том же участке, но и не обязан держаться дальше smoothWallDist: на открытом
     // месте путь идёт с запасом от углов, в узком коридоре — как есть.
     const std::vector<uint32_t>& nodes = m_nodePath;
+    std::vector<int> ladderIds(nodes.size());
     std::vector<Traversal> actions(nodes.size(), Traversal::Walk);
     for (size_t i = 1; i < nodes.size(); ++i)
-        actions[i] = view.Action(nodes[i-1], nodes[i]);
+        actions[i] = view.Action(nodes[i-1], nodes[i], ladderIds[i]);
     const DirectPathPredicate canGoDirect = [&](size_t from, size_t toIndex) {
         for (size_t i = from + 1; i <= toIndex; ++i)
             if (actions[i] != Traversal::Walk) return false;
@@ -257,9 +259,11 @@ PlanResult NavPathPlanner::Plan(const NavGrid& grid, const ICollisionWorld* worl
             const Vec3 start = result.points.back();
             const Vec3 low = start.z < target.z ? start : target;
             result.points.emplace_back(low.x, low.y, std::max(start.z, target.z));
+            result.ladderIds.push_back(ladderIds[index]);
             result.actions.push_back(Traversal::Ladder);
         }
         result.points.push_back(target);
+        result.ladderIds.push_back(ladderIds[index]);
         result.actions.push_back(actions[index]);
     }
 

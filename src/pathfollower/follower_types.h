@@ -47,6 +47,8 @@ struct FollowState
 
     // Текущая горизонтальная скорость (для инерции). Переживает смену пути.
     Vec3 velocity;
+    Vec3 steering;
+    float pace = 1;
 
     // На какую высоту entity умеет запрыгивать (0 — не прыгает) и пауза до следующей попытки.
     float jumpHeight = 0.0f;

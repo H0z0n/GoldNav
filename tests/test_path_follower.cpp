@@ -1,5 +1,6 @@
 // Сквозные тесты: навмеш -> планировщик -> PathFollower -> GroundMove в коробочном мире.
 #include "micro_test.h"
+#include "pathfollower/crowd.h"
 #include "fixtures/nav_sim.h"
 
 using namespace goldnav;
@@ -291,8 +292,20 @@ static void Test_TransitionSpeeds()
     GN_CHECK(mover.onGround && state.velocity.x > 160);
 }
 
+static void Test_Crowd()
+{
+    std::vector<CrowdBody> pair = {{1,Vec3(-24,0,0),Vec3(100,0,0),36,10,true},
+                                   {2,Vec3(24,0,0),Vec3(-100,0,0),36,1,true}};
+    auto a = AvoidNeighbors(pair[0],pair,Vec3(120,0,0),100);
+    auto b = AvoidNeighbors(pair[1],pair,Vec3(-120,0,0),100);
+    GN_CHECK(a.side.y < 0 && b.side.y > 0 && b.pace < a.pace);
+    pair[1].feet.z = 128;
+    GN_CHECK(AvoidNeighbors(pair[0],pair,Vec3(120,0,0),100).side.LengthSq() == 0);
+}
+
 static void RunAllTests()
 {
+    GN_RUN(Test_Crowd);
     GN_RUN(Test_TransitionSpeeds);
     GN_RUN(Test_NoPath_ReturnsNoPath);
     GN_RUN(Test_OpenRoom_ArrivesExactlyAtGoal);

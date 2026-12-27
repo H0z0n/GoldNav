@@ -10,7 +10,20 @@ its way.
 The navigation grid is built automatically when a map starts (a fraction of a second to a
 couple of seconds). No waypoint files to prepare.
 
-Version: **1.2.0-beta** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+Version: **1.3.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+
+## What's new in 1.3
+
+- **Target tracking.** `goldnav_follow_entity` follows a moving target, stops at the requested distance and resumes when the target moves away.
+- **Crowd movement.** NPCs anticipate oncoming traffic, yield and queue at occupied ladders. Pawn plugins can set personal space and avoidance priority.
+- **Surrounding a target.** `goldnav_surround_entity` assigns positions around a moving target. When a position is blocked, GoldNav tries another angle or a wider radius.
+- **Animations.** Assign model sequences by name or index for eight movement states and adjust playback speed.
+- **Events and diagnostics.** Nine new Pawn forwards cover movement start, jumping, landing, ladder entry and exit, getting stuck, route updates, target loss and obstacle detection. Run `goldnav_stats` for navigation counters and average frame time.
+- **Demo.** Enable `goldnav_scene.amxx` on a test server, join a team on `cs_assault` and run `gn_scene` in the server console. Run `gn_scene_stop` to end the demo early.
+
+Update both the Metamod and AMXX modules along with `goldnav.inc`. All 10 automated tests passed on Windows and Linux. All five scenes were tested on a local Windows HLDS server.
+
+[Windows](https://github.com/H0z0n/GoldNav/releases/tag/v1.3.0-dev-windows) · [Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.3.0-dev-linux) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
 
 ## What's new in 1.2
 

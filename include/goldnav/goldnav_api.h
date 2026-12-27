@@ -112,6 +112,24 @@ GOLDNAV_API bool GoldNav_IsHullReady(int hullType);
 
 GOLDNAV_API int GoldNav_GetVersion(void); // major*10000 + minor*100 + patch
 
+enum GoldNavEvent {
+    GN_STARTED, GN_JUMPED, GN_LANDED, GN_LADDER_ON, GN_LADDER_OFF,
+    GN_STUCK, GN_REPLANNED, GN_LOST, GN_OBSTACLE, GN_EVENT_COUNT
+};
+enum GoldNavAnimation {
+    GN_ANIM_IDLE, GN_ANIM_WALK, GN_ANIM_RUN, GN_ANIM_JUMP, GN_ANIM_FALL,
+    GN_ANIM_LAND, GN_ANIM_CLIMB, GN_ANIM_CROUCH, GN_ANIM_COUNT
+};
+typedef void (*GoldNavEventCallback)(int entity, int event, int other, float value);
+GOLDNAV_API void GoldNav_SetEventCallback(GoldNavEventCallback callback);
+GOLDNAV_API bool GoldNav_SetCrowdOption(edict_t*, int option, float value);
+GOLDNAV_API bool GoldNav_SurroundEntity(edict_t*, edict_t*, float radius, float speed, int flags);
+GOLDNAV_API bool GoldNav_FollowEntity(edict_t* entity, edict_t* target, float speed, float distance, int flags);
+GOLDNAV_API bool GoldNav_SetAnimation(edict_t*, int slot, int sequence, const char* name, float rate);
+GOLDNAV_API bool GoldNav_GetMotion(edict_t*, Vector* velocity, Vector* next, float* remaining, int* bits);
+// Five counters: moving, pending, following, nodes, paths.
+GOLDNAV_API void GoldNav_GetStats(int* counters, float* avgMs);
+
 // Вызывается, когда ведение entity закончилось: state — GOLDNAV_STATE_ARRIVED или
 // GOLDNAV_STATE_FAILED. Один обработчик на весь модуль; nullptr — снять.
 typedef void (*GoldNavMoveCallback)(int entityIndex, int state);

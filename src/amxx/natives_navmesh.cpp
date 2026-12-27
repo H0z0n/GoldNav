@@ -29,6 +29,13 @@ namespace {
 // goldnav_mm в момент первого вызова натива.
 struct GoldNavApi
 {
+    decltype(&GoldNav_SetCrowdOption) SetCrowdOption = nullptr;
+    decltype(&GoldNav_SurroundEntity) SurroundEntity = nullptr;
+    decltype(&GoldNav_FollowEntity) FollowEntity = nullptr;
+    decltype(&GoldNav_GetMotion) GetMotion = nullptr;
+    decltype(&GoldNav_SetAnimation) SetAnimation = nullptr;
+    decltype(&GoldNav_SetEventCallback) SetEventCallback = nullptr;
+    decltype(&GoldNav_GetStats) GetStats = nullptr;
     bool (*FindPath)(const Vector*, const Vector*, Vector*, int, int*, int) = nullptr;
     bool (*FindPathToEntity)(edict_t*, const Vector*, Vector*, int, int*, int) = nullptr;
     bool (*MoveEntityTo)(edict_t*, const Vector*, float, int, int) = nullptr;
@@ -89,6 +96,29 @@ void OnMoveFinished(int entityIndex, int state)
     }
 }
 
+int g_events[GN_EVENT_COUNT];
+const char* const g_names[GN_EVENT_COUNT] = {
+    "goldnav_move_started",
+    "goldnav_jump_started",
+    "goldnav_landed",
+    "goldnav_ladder_started",
+    "goldnav_ladder_finished",
+    "goldnav_stuck",
+    "goldnav_path_recalculated",
+    "goldnav_target_lost",
+    "goldnav_obstacle_detected"
+};
+bool g_registered = false;
+
+void OnEvent(int id, int type, int other, float value)
+{
+    if (!g_registered || type < 0 || type >= GN_EVENT_COUNT || g_events[type] < 0) return;
+    if (type == GN_STARTED || type == GN_JUMPED || type == GN_REPLANNED)
+        MF_ExecuteForward(g_events[type], static_cast<cell>(id));
+    else
+        MF_ExecuteForward(g_events[type], static_cast<cell>(id), type == GN_LANDED ? amx_ftoc(value) : static_cast<cell>(other));
+}
+
 bool BindApi()
 {
     if (g_apiBound)
@@ -98,6 +128,13 @@ bool BindApi()
 
     GoldNavApi api;
     bool ok = true;
+    ok = Resolve(api.SetCrowdOption, "GoldNav_SetCrowdOption") && ok;
+    ok = Resolve(api.SurroundEntity, "GoldNav_SurroundEntity") && ok;
+    ok = Resolve(api.FollowEntity, "GoldNav_FollowEntity") && ok;
+    ok = Resolve(api.GetMotion, "GoldNav_GetMotion") && ok;
+    ok = Resolve(api.SetAnimation, "GoldNav_SetAnimation") && ok;
+    ok = Resolve(api.SetEventCallback, "GoldNav_SetEventCallback") && ok;
+    ok = Resolve(api.GetStats, "GoldNav_GetStats") && ok;
     ok = Resolve(api.FindPath, "GoldNav_FindPath") && ok;
     ok = Resolve(api.FindPathToEntity, "GoldNav_FindPathToEntity") && ok;
     ok = Resolve(api.MoveEntityTo, "GoldNav_MoveEntityTo") && ok;
@@ -119,6 +156,7 @@ bool BindApi()
 
     g_api = api;
     g_apiBound = true;
+    g_api.SetEventCallback(OnEvent);
     g_api.SetMoveCallback(OnMoveFinished);
     return true;
 }
@@ -400,7 +438,89 @@ cell AMX_NATIVE_CALL native_goldnav_is_ready(AMX* /*amx*/, cell* params)
     return g_api.IsHullReady(static_cast<int>(params[1])) ? 1 : 0;
 }
 
+template<int option>
+cell AMX_NATIVE_CALL CrowdOption(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_set_avoidance")) return 0;
+    return g_api.SetCrowdOption(g_api.EdictByIndex(p[1]),option,option==1 ? amx_ctof(p[2]) : float(p[2]));
+}
+
+cell AMX_NATIVE_CALL Surround(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_surround_entity")) return 0;
+    return g_api.SurroundEntity(g_api.EdictByIndex(p[1]),g_api.EdictByIndex(p[2]),
+                               amx_ctof(p[3]),amx_ctof(p[4]),p[5]);
+}
+
+cell AMX_NATIVE_CALL Follow(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_follow_entity")) return 0;
+    return g_api.FollowEntity(g_api.EdictByIndex(p[1]),g_api.EdictByIndex(p[2]),
+                              amx_ctof(p[3]),amx_ctof(p[4]),p[5]);
+}
+
+template<bool named>
+cell AMX_NATIVE_CALL Animation(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_set_animation")) return 0;
+    int len = 0;
+    const char* name = named ? MF_GetAmxString(amx,p[3],0,&len) : nullptr;
+    return g_api.SetAnimation(g_api.EdictByIndex(p[1]),p[2],named ? -1 : p[3],name,amx_ctof(p[4]));
+}
+
+template<int query>
+cell AMX_NATIVE_CALL Motion(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_get_motion")) return 0;
+    Vector v, next;
+    float left;
+    int bits;
+    auto* e = g_api.EdictByIndex(p[1]);
+    bool hasNext = g_api.GetMotion(e,&v,&next,query == 3 ? &left : nullptr,&bits);
+    if constexpr (query < 2)
+    {
+        cell* out = MF_GetAmxAddr(amx,p[2]);
+        const Vector& src = query == 0 ? v : next;
+        for (int i=0;i<3;++i) out[i] = amx_ftoc(src[i]);
+        return query == 0 ? e != nullptr : hasNext;
+    }
+    else if constexpr (query == 2)
+    {
+        float speed = v.Length();
+        return amx_ftoc(speed);
+    }
+    else if constexpr (query == 3) return amx_ftoc(left);
+    else return (bits >> (query-4)) & 1;
+}
+
+cell AMX_NATIVE_CALL Stats(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_get_stats")) return 0;
+    int n[5];
+    float ms;
+    g_api.GetStats(n,&ms);
+    for (int i=0;i<5;++i) *MF_GetAmxAddr(amx,p[i+1]) = n[i];
+    *MF_GetAmxAddr(amx,p[6]) = amx_ftoc(ms);
+    return 1;
+}
+
 AMX_NATIVE_INFO g_NavmeshNatives[] = {
+    { "goldnav_set_avoidance", CrowdOption<0> },
+    { "goldnav_set_personal_space", CrowdOption<1> },
+    { "goldnav_set_avoidance_priority", CrowdOption<2> },
+    { "goldnav_surround_entity", Surround },
+    { "goldnav_follow_entity", Follow },
+    { "goldnav_set_animation", Animation<false> },
+    { "goldnav_set_animation_name", Animation<true> },
+    { "goldnav_get_stats", Stats },
+    { "goldnav_get_velocity", Motion<0> },
+    { "goldnav_get_next_point", Motion<1> },
+    { "goldnav_get_speed", Motion<2> },
+    { "goldnav_get_remaining_distance", Motion<3> },
+    { "goldnav_is_jumping", Motion<4> },
+    { "goldnav_is_climbing", Motion<5> },
+    { "goldnav_is_stuck", Motion<6> },
+    { "goldnav_is_moving", Motion<7> },
     { "goldnav_find_path",           native_goldnav_find_path },
     { "goldnav_find_path_to_entity", native_goldnav_find_path_to_entity },
     { "goldnav_move_to",             native_goldnav_move_to },
@@ -423,21 +543,29 @@ void RegisterNavmeshNatives()
 
 void RegisterNavmeshForwards()
 {
+    for (int i = 0; i < GN_EVENT_COUNT; ++i)
+        g_events[i] = (i == GN_STARTED || i == GN_JUMPED || i == GN_REPLANNED)
+            ? MF_RegisterForward(g_names[i], ET_IGNORE, FP_CELL, FP_DONE)
+            : MF_RegisterForward(g_names[i], ET_IGNORE, FP_CELL, FP_CELL, FP_DONE);
+    g_registered = true;
     // forward goldnav_move_finished(entity, state);
     g_fwdMoveFinished = MF_RegisterForward("goldnav_move_finished", ET_IGNORE, FP_CELL, FP_CELL, FP_DONE);
 }
 
 void InvalidateNavmeshForwards()
 {
+    g_registered = false;
     g_fwdMoveFinished = -1;
 }
 
 void ShutdownNavmeshNatives()
 {
+    g_registered = false;
     g_fwdMoveFinished = -1;
     if (g_apiBound && g_api.SetMoveCallback)
     {
         // goldnav_mm переживает этот модуль — не оставляем ему указатель в выгруженный код.
+        g_api.SetEventCallback(nullptr);
         g_api.SetMoveCallback(nullptr);
     }
     g_apiBound = false;

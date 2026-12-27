@@ -251,6 +251,11 @@ FollowStep PathFollower::Update(FollowState& state, IMoveTracer& tracer, MoverSt
     // Скорость не прыгает к желаемой мгновенно, а подтягивается к ней с ограниченным
     // ускорением: плавный разгон, повороты по дуге вместо излома. В воздухе и на
     // последних юнитах перед целью управляем напрямую — там важна точность.
+    if (!sidestepping && groundedBefore && !approach)
+    {
+        wishDir = (wishDir + state.steering).Normalized();
+        moveSpeed *= state.pace;
+    }
     const Vec3 desired = wishDir * moveSpeed;
     const bool airborne = mover.initialized && !mover.onGround;
     Vec3 velocity = desired;

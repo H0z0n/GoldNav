@@ -170,6 +170,13 @@ void RegisterAdminCommands()
 {
     REG_SVR_COMMAND("goldnav_rebuild", Cmd_GoldNavRebuild);
     REG_SVR_COMMAND("goldnav_status", Cmd_GoldNavStatus);
+    REG_SVR_COMMAND("goldnav_stats", +[]() {
+        int n[5];
+        float ms;
+        GoldNav_GetStats(n, &ms);
+        Print("[GoldNav] moving=%d pending=%d following=%d nodes=%d paths=%d avg_frame=%.3f ms\n",
+              n[0],n[1],n[2],n[3],n[4],ms);
+    });
     REG_SVR_COMMAND("goldnav_findpath", Cmd_GoldNavFindPath);
     REG_SVR_COMMAND("goldnav_dump", Cmd_GoldNavDump);
 }

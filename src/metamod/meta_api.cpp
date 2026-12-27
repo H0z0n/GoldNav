@@ -28,7 +28,7 @@ mutil_funcs_t* gpMetaUtilFuncs;
 plugin_info_t Plugin_info = {
     META_INTERFACE_VERSION,
     "GoldNav",
-    "1.2.0-beta",
+    "1.3.0-dev",
     __DATE__,
     "Hozon",
     "https://t.me/AmxM0dX",

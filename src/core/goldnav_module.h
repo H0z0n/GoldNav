@@ -48,6 +48,13 @@ public:
     void StopEntity(edict_t* ent);
     int GetEntityState(edict_t* ent) const;
 
+    void SetEventCallback(GoldNavEventCallback callback) { m_event = callback; }
+    bool SetCrowdOption(edict_t*, int, float);
+    bool SurroundEntity(edict_t*, edict_t*, float, float, int);
+    bool FollowEntity(edict_t*, edict_t*, float, float, int);
+    bool SetAnimation(edict_t*, int, int, const char*, float);
+    bool GetMotion(edict_t*, Vector*, Vector*, float*, int*) const;
+    void GetStats(int*, float*) const;
     void SetMoveCallback(GoldNavMoveCallback callback) { m_callback = callback; }
 
     void SetEntityJumpLength(edict_t* ent, float length);
@@ -69,6 +76,10 @@ public:
 private:
     GoldNavModule() = default;
 
+    struct Animation {
+        int sequence = -1, model = 0;
+        float fps = 0, rate = 1, groundSpeed = 0;
+    };
     struct Agent
     {
         int serial = 0; // edict_t::serialnumber на момент запроса: защита от переиспользования слота
@@ -78,6 +89,20 @@ private:
         int hullType = GOLDNAV_HULL_AUTO;
         int flags = 0;
 
+        unsigned request = 0;
+        int target = 0, targetSerial = 0;
+        float radius = 0;
+        Vec3 slotOffset;
+        bool slotValid = false, waitLadder = false;
+        size_t slotCount = 0;
+        float slotRetry = 0;
+        float stopDistance = 0, refresh = 0, retry = 0, pursuitSpeed = 0;
+        bool holding = false, started = false;
+        std::vector<int> ladderIds;
+        int ladder = 0, obstacle = -1;
+        float peak = 0, stuckUntil = 0, landUntil = 0;
+        bool jumping = false, airborne = false;
+        Vec3 velocity;
         int runSequence = -1;
         bool replanOnLanding = false;
         float sequenceRate = 0;
@@ -86,7 +111,8 @@ private:
         int runModel = 0;
         int savedSequence = -1;
         float savedRate = 0, savedFrame = 0;
-        void Animate(edict_t* ent, bool running);
+        void Animate(edict_t* ent, bool running, int slot = GN_ANIM_IDLE, float speed = 0);
+        int playing = -1;
         FollowState follow;
         MoverState mover;
         Vec3 lastFeet;
@@ -105,6 +131,9 @@ private:
     struct EntityParams
     {
         int serial = 0;
+        Animation animations[GN_ANIM_COUNT];
+        int avoidance = -1, priority = 0;
+        float space = 36;
         float jumpLength = 0;
         float jumpHeight = 0.0f;
         float maxDrop = -1.0f; // < 0 — общий предел
@@ -112,10 +141,20 @@ private:
 
     struct FinishedEvent
     {
-        int entityIndex;
-        int state;
+        int entityIndex, serial;
+        unsigned request;
+        int event, other;
+        float value;
     };
 
+    void UpdateCrowd();
+    void Emit(int id, const Agent&, int event, int other = 0, float value = 0);
+    bool UpdateTarget(int id, edict_t*, Agent&, const Vec3&, float);
+    unsigned m_request = 0;
+    int m_paths = 0;
+    double m_frameMs = 0;
+    unsigned m_frames = 0;
+    GoldNavEventCallback m_event = nullptr;
     std::vector<Ladder> m_ladders;
     NavLayerData& LayerMutable(NavLayer layer) { return m_layers[static_cast<size_t>(layer)]; }
     NavLayerData& EnsureLayer(NavLayer layer);

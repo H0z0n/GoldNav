@@ -9,6 +9,7 @@ namespace goldnav {
 struct Ladder
 {
     Vec3 mins, maxs;
+    int entity = 0;
 };
 
 enum class Traversal { Walk, Ladder, Gap };
