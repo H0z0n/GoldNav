@@ -162,6 +162,7 @@ enum {
 
 native bool:goldnav_set_animation(entity, slot, sequence, Float:rate = 1.0);
 native bool:goldnav_set_animation_name(entity, slot, const name[], Float:rate = 1.0);
+native bool:goldnav_set_auto_crouch(entity, bool:enabled);
 native bool:goldnav_set_avoidance(entity, bool:enabled);
 native bool:goldnav_set_personal_space(entity, Float:distance);
 native bool:goldnav_set_avoidance_priority(entity, priority);
@@ -185,4 +186,5 @@ forward goldnav_ladder_finished(entity, ladder);
 forward goldnav_stuck(entity, obstacle);
 forward goldnav_path_recalculated(entity);
 forward goldnav_target_lost(entity, target);
+forward goldnav_crouch_changed(entity, bool:crouched);
 forward goldnav_obstacle_detected(entity, obstacle);

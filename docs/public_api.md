@@ -138,3 +138,8 @@ Pawn `goldnav_set_risk(id, center, radius, penalty, blocked = false, lifetime = 
 With dynamic tracking enabled, solid BSP brushes (func_door, func_door_rotating, func_plat, func_train, func_breakable, func_wall_toggle) are sampled every 250 ms. Changes to bounds or orientation settle for 300 ms before local regeneration. A blocked agent can wait and retry for 3 seconds. Platforms are usable at rest. Calling elevators and scripted rides between stops are unsupported.
 
 При включённом динамическом отслеживании модуль проверяет указанные SOLID_BSP каждые 250 мс. После стабилизации границ и углов в течение 300 мс перестраивается затронутая область. При блокировке агент может ждать прохода до 3 секунд. Платформы доступны на остановках. Вызов лифта и управление поездкой не реализованы.
+
+### Auto crouch / Автоприседание
+Enable with `goldnav_set_auto_crouch(entity, true)` or `GoldNav_SetAutoCrouch` before AUTO navigation. Supports centered 32×32×72 BBOX/SLIDEBOX NPCs only. The planner uses the 36-unit duck hull. Movement traces both postures, keeps the feet fixed and selects the CROUCH animation when configured. Active request event `goldnav_crouch_changed(entity, bool:crouched)`. Cancellation beneath a ceiling defers standing until clearance returns.
+
+Включите до движения с AUTO. Поддерживаются NPC с центрированным по горизонтали корпусом 32×32×72. Планирование использует высоту 36. Модуль проверяет оба корпуса, сохраняет положение ног и использует настроенную анимацию CROUCH. Событие относится к действующему запросу. При отмене в тоннеле NPC встанет, когда над ним освободится место.

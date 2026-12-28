@@ -49,6 +49,7 @@ public:
     int GetEntityState(edict_t* ent) const;
 
     void SetEventCallback(GoldNavEventCallback callback) { m_event = callback; }
+    bool SetAutoCrouch(edict_t*, bool);
     bool SetCrowdOption(edict_t*, int, float);
     bool SurroundEntity(edict_t*, edict_t*, float, float, int);
     bool FollowEntity(edict_t*, edict_t*, float, float, int);
@@ -133,6 +134,8 @@ private:
     struct EntityParams
     {
         int serial = 0;
+        bool autoCrouch = false, crouched = false;
+        Vector originalMins, originalMaxs;
         Animation animations[GN_ANIM_COUNT];
         int avoidance = -1, priority = 0;
         float space = 36;
@@ -149,6 +152,7 @@ private:
         float value;
     };
 
+    void UpdatePosture(edict_t*, Agent*, bool walking);
     void UpdateCrowd();
     void Emit(int id, const Agent&, int event, int other = 0, float value = 0);
     bool UpdateTarget(int id, edict_t*, Agent&, const Vec3&, float);

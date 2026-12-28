@@ -1,4 +1,5 @@
 #include "goldnav_module.h"
+#include "navmesh/nav_hull_defs.h"
 #include "pathfollower/crowd.h"
 
 #include <algorithm>
@@ -472,6 +473,74 @@ void GoldNavModule::Agent::Animate(edict_t* ent, bool running, int slot, float s
 void GoldNavModule::Emit(int id, const Agent& a, int event, int other, float value)
 {
     m_finished.push_back({id, a.serial, a.request, event, other, value});
+}
+
+bool GoldNavModule::SetAutoCrouch(edict_t* ent, bool enabled)
+{
+    if (!IsValidEntity(ent) || ENTINDEX(ent) <= gpGlobals->maxClients) return false;
+    auto* p = ParamsFor(ent);
+    if (enabled && !p->crouched)
+    {
+        const auto& v = ent->v;
+        if ((v.flags & FL_DUCKING) || (v.solid != SOLID_BBOX && v.solid != SOLID_SLIDEBOX) ||
+            v.mins.x != -16 || v.mins.y != -16 || v.maxs.x != 16 || v.maxs.y != 16 ||
+            v.maxs.z - v.mins.z != 72) return false;
+        p->originalMins = v.mins;
+        p->originalMaxs = v.maxs;
+    }
+    p->autoCrouch = enabled;
+    auto it = m_agents.find(ENTINDEX(ent));
+    Agent* a = it != m_agents.end() && it->second.serial == ent->serialnumber ? &it->second : nullptr;
+    if (!enabled) UpdatePosture(ent, a, false);
+    if (a && a->state == GOLDNAV_STATE_MOVING) a->state = GOLDNAV_STATE_PENDING;
+    return true;
+}
+
+void GoldNavModule::UpdatePosture(edict_t* ent, Agent* agent, bool walking)
+{
+    if (!ParamsOf(ent)) return;
+    auto& p = *ParamsFor(ent);
+    if (!p.autoCrouch && !p.crouched) return;
+    const Vector& lo = p.originalMins;
+    Vector hi = p.originalMaxs;
+    if (ent->v.mins != lo || ent->v.maxs.x != hi.x || ent->v.maxs.y != hi.y ||
+        ent->v.maxs.z != (p.crouched ? lo.z + 36 : hi.z))
+    {
+        // Another plugin took ownership of this hull.
+        p.autoCrouch = p.crouched = false;
+        return;
+    }
+    const Vec3 feet = FromEngine(ent->v.origin) + Vec3(0,0,lo.z);
+    Vec3 ahead;
+    if (walking && p.autoCrouch && agent && agent->follow.currentIndex < agent->follow.path.size())
+    {
+        Vec3 delta = agent->follow.path[agent->follow.currentIndex] - feet;
+        delta.z = 0;
+        ahead = delta.Normalized() * std::min(delta.Length(), 24.f);
+    }
+    auto clear = [&](bool duck, Vec3 offset) {
+        Vector start(feet.x, feet.y, feet.z + (duck ? 18 : 36));
+        Vector end = start + Vector(offset.x, offset.y, 0);
+        TraceResult tr{};
+        g_engfuncs.pfnTraceHull(start, end, dont_ignore_monsters, duck ? head_hull : human_hull, ent, &tr);
+        return !tr.fAllSolid && !tr.fStartSolid && tr.flFraction == 1;
+    };
+    if (!p.crouched && !ahead.LengthSq()) return;
+    const bool standing = clear(false, ahead);
+    if (WantCrouch(p.crouched, ahead.LengthSq() > 0, standing,
+                   !standing && !p.crouched && clear(true, ahead)) == p.crouched) return;
+    if (p.crouched)
+    {
+        ent->v.flags &= ~FL_DUCKING;
+    }
+    else
+    {
+        hi.z = lo.z + 36;
+        ent->v.flags |= FL_DUCKING;
+    }
+    g_engfuncs.pfnSetSize(ent, lo, hi);
+    p.crouched = !p.crouched;
+    if (agent) Emit(ENTINDEX(ent), *agent, GN_CROUCH_CHANGED, p.crouched);
 }
 
 bool GoldNavModule::SetCrowdOption(edict_t* ent, int option, float value)
@@ -953,6 +1022,7 @@ void GoldNavModule::StopEntity(edict_t* ent)
     }
 
     if (it->second.serial != ent->serialnumber) return;
+    UpdatePosture(ent, &it->second, false);
     it->second.Animate(ent, false);
     if (it->second.state == GOLDNAV_STATE_MOVING)
     {
@@ -1021,6 +1091,7 @@ void GoldNavModule::CollectActivePaths(std::vector<std::vector<Vec3>>& outPaths)
 
 void GoldNavModule::FinishAgent(int entIndex, edict_t* ent, Agent& agent, int state)
 {
+    if (ent) UpdatePosture(ent, &agent, false);
     if (ent) agent.Animate(ent, false);
     agent.state = state;
     agent.follow.Reset();
@@ -1060,6 +1131,9 @@ void GoldNavModule::PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& 
         planHull = static_cast<HullIndex>(agent.hullType);
     }
 
+    const auto* posture = ParamsOf(ent);
+    if (posture && posture->autoCrouch && agent.hullType == GOLDNAV_HULL_AUTO)
+        planHull = HullIndex::Ducking;
     NavLayerData& layer = EnsureLayer(LayerOfHull(planHull));
     // Граф ещё строится или прямо сейчас обновляется (дверь, ящик) — ждём согласованного
     // состояния: это доли секунды, а путь по наполовину обновлённому графу был бы случайным.
@@ -1217,6 +1291,7 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
     }
 
 
+    if (!agent.airborne) UpdatePosture(ent, &agent, true);
     EntityMoveTracer tracer(ent, hull.feetOffset);
     const float speed = agent.target && agent.follow.Action(agent.follow.currentIndex) == Traversal::Walk
         ? agent.pursuitSpeed : agent.speed;
@@ -1382,6 +1457,13 @@ void GoldNavModule::OnStartFrame(float frameTime)
 
     const double tick = PlatformNowMs();
     if (gpGlobals && m_risks.Expire(gpGlobals->time)) m_navChanged = true;
+    for (auto& pair : m_params)
+    {
+        if (!pair.second.crouched || IsBeingMoved(pair.first)) continue;
+        auto* ent = GoldNav_EdictByIndex(pair.first);
+        if (IsValidEntity(ent) && ent->serialnumber == pair.second.serial)
+            UpdatePosture(ent, nullptr, false);
+    }
     UpdateDynamicObjects();
     TickGeneration();
 
@@ -1544,6 +1626,9 @@ void GoldNav_StopFollowing(edict_t* entity)
 }
 
 void GoldNav_SetEventCallback(GoldNavEventCallback cb) { GoldNavModule::Instance().SetEventCallback(cb); }
+bool GoldNav_SetAutoCrouch(edict_t* e, bool enabled)
+{ return GoldNavModule::Instance().SetAutoCrouch(e, enabled); }
+
 bool GoldNav_SetCrowdOption(edict_t* e,int option,float value)
 { return GoldNavModule::Instance().SetCrowdOption(e,option,value); }
 bool GoldNav_SurroundEntity(edict_t* e,edict_t* target,float radius,float speed,int flags)

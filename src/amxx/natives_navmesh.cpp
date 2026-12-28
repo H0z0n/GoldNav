@@ -29,6 +29,7 @@ namespace {
 // goldnav_mm в момент первого вызова натива.
 struct GoldNavApi
 {
+    decltype(&GoldNav_SetAutoCrouch) SetAutoCrouch = nullptr;
     decltype(&GoldNav_SetCrowdOption) SetCrowdOption = nullptr;
     decltype(&GoldNav_SurroundEntity) SurroundEntity = nullptr;
     decltype(&GoldNav_FollowEntity) FollowEntity = nullptr;
@@ -107,7 +108,8 @@ const char* const g_names[GN_EVENT_COUNT] = {
     "goldnav_stuck",
     "goldnav_path_recalculated",
     "goldnav_target_lost",
-    "goldnav_obstacle_detected"
+    "goldnav_obstacle_detected",
+    "goldnav_crouch_changed"
 };
 bool g_registered = false;
 
@@ -129,6 +131,7 @@ bool BindApi()
 
     GoldNavApi api;
     bool ok = true;
+    ok = Resolve(api.SetAutoCrouch, "GoldNav_SetAutoCrouch") && ok;
     ok = Resolve(api.SetCrowdOption, "GoldNav_SetCrowdOption") && ok;
     ok = Resolve(api.SurroundEntity, "GoldNav_SurroundEntity") && ok;
     ok = Resolve(api.FollowEntity, "GoldNav_FollowEntity") && ok;
@@ -519,7 +522,14 @@ cell AMX_NATIVE_CALL RemoveRisk(AMX* amx, cell* p)
            g_api.SetRisk(p[1], nullptr, 0, 0, false, 0);
 }
 
+cell AMX_NATIVE_CALL AutoCrouch(AMX* amx, cell* p)
+{
+    return RequireApi(amx, "goldnav_set_auto_crouch") && p[0] >= 2 * int(sizeof(cell)) &&
+           g_api.SetAutoCrouch(g_api.EdictByIndex(p[1]), p[2] != 0);
+}
+
 AMX_NATIVE_INFO g_NavmeshNatives[] = {
+    {"goldnav_set_auto_crouch", AutoCrouch},
     {"goldnav_set_risk", SetRisk},
     {"goldnav_remove_risk", RemoveRisk},
     { "goldnav_set_avoidance", CrowdOption<0> },

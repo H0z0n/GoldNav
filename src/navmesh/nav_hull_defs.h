@@ -16,5 +16,11 @@ namespace goldnav
     constexpr float kHullLargeHalfWidth = 32.0f;     // 64x64x64 (large_hull)
     constexpr float kHullLargeHeight = 64.0f;
 
+    // A cancelled move may have to remain crouched under a low ceiling.
+    inline bool WantCrouch(bool crouched, bool moving, bool standingClear, bool duckClear)
+    {
+        return !standingClear && (crouched || (moving && duckClear));
+    }
+
     constexpr float kDefaultStepHeight = 18.0f;      // sv_stepsize по умолчанию
 }

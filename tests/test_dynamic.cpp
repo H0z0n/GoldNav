@@ -1,6 +1,7 @@
 // Обновление 1.1: динамические препятствия, прыжки, плавность.
 #include "micro_test.h"
 #include "navmesh/dirty_box.h"
+#include "navmesh/nav_hull_defs.h"
 #include "fixtures/nav_sim.h"
 #include "navmesh/obstacle_set.h"
 
@@ -399,8 +400,18 @@ static void Test_LocalChanges()
     GN_CHECK(!lift.Intersects(Vec3(0,0,0), Vec3(0,0,0)));
 }
 
+static void Test_Posture()
+{
+    GN_CHECK(WantCrouch(false, true, false, true));
+    GN_CHECK(!WantCrouch(false, true, false, false));
+    GN_CHECK(!WantCrouch(true, true, true, true));
+    GN_CHECK(WantCrouch(true, false, false, true));
+    GN_CHECK(!WantCrouch(true, false, true, true));
+}
+
 static void RunAllTests()
 {
+    GN_RUN(Test_Posture);
     GN_RUN(Test_LocalChanges);
     GN_RUN(Test_JumpEdges_AreBuiltOnlyUpToMaxJump);
     GN_RUN(Test_JumpHeight_IsPerEntity);
