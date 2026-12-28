@@ -62,3 +62,5 @@ build/bench-16-200.log: 6/200 за 20 с, p50/95/99 модуля 12.18/15.48/23.
 1.7 вариант 17c принят. 48/100 и 6/200, CPU оценка 1.890/4.371 ms. Изолированные HLDS завершены. Повтор Windows 10/10. Запуск Linux Release Docker -j 1, build/linux17.log.
 Linux 10/10, проверены i386 GLIBC до 2.17, libm libc ld-linux libdl, nm -D. Windows 10/10 Pawn 8/8. Методика и результаты build/GoldNav-1.7.0-dev-stress.md. FPS 91.30→92.65 при 100 NPC и 70.36→93.11 при 200. Дошли 7→48 и 6→6. Остаются заторы. Видео нет, замеры без клиента. Подготовлена отдельная копия build/client18, совпадение SHA256 de_dust2 BSP подтверждено. Далее публикация 1.7.
 1.7 опубликован https://github.com/H0z0n/GoldNav/releases/tag/v1.7.0-dev . Тег и SHA-256 проверены. Ветка release/1.8. Далее 8.1 редактор и демонстрация.
+8.1 editor.cpp/h, disk_cache, risk_zones, CMake. Отдельный слой правок, проверка связей, undo и откат, контроль BSP. Проверяю сборку ядра.
+Test_MapEdits прошёл, CTest Windows 10/10. Далее подключить overlay к планированию и закрытому интерфейсу администратора.

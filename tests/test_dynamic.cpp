@@ -1,5 +1,6 @@
 // Обновление 1.1: динамические препятствия, прыжки, плавность.
 #include "micro_test.h"
+#include "navmesh/editor.h"
 #include "navmesh/path_budget.h"
 #include "navmesh/disk_cache.h"
 #include <cstdio>
@@ -616,8 +617,45 @@ static void Test_PathBudget()
     GN_CHECK(q.peak==1.2 && q.paths==1);
 }
 
+static void Test_MapEdits()
+{
+    BoxWorld world;
+    AddRoom(world,160);
+    NavGrid g;
+    BuildNav(world,g,HullIndex::Standing,{Vec3(0,0,10)});
+    Vec3 a(8,8,0),b(24,8,0);
+    auto id=g.FindNodeInColumn(0,0,0,1);
+    GN_CHECK(id!=kInvalidNodeId);
+    Editor editor;
+    std::unique_ptr<NavGrid> overlay;
+    RiskZones risks;
+    const char* path="goldnav-unit-edit.gne";
+    auto edit=[&](int op,Vec3 p,Vec3 q,float radius=16,int bsp=73) {
+        return editor.Execute({op,p,q,radius},g,world,ProbeConfig(),overlay,risks,path,bsp);
+    };
+    GN_CHECK(edit(Unlink,a,b));
+    GN_CHECK(!overlay->Node(id).edgeMask[0] && g.Node(id).edgeMask[0]);
+    GN_CHECK(!edit(Link,a,Vec3(88,8,0)));
+    GN_CHECK(edit(Link,a,b) && overlay->Node(id).edgeMask[0]);
+    GN_CHECK(edit(DeleteNode,a,b) && overlay->Node(id).variantMask==0);
+    GN_CHECK(edit(AddNode,a,b) && overlay->Node(id).variantMask==3);
+    GN_CHECK(edit(Link,a,b));
+    GN_CHECK(edit(DuckOnly,a,b) && overlay->Node(id).variantMask==1);
+    GN_CHECK(edit(Undo,a,b) && overlay->Node(id).variantMask==3);
+    GN_CHECK(edit(BlockZone,a,b) && risks.Cost(a,a)<0);
+    GN_CHECK(edit(Save,a,b));
+    GN_CHECK(edit(ResizeZone,a,b,48));
+    GN_CHECK(edit(RemoveZone,a,b) && risks.Cost(a,a)==0);
+    GN_CHECK(edit(Discard,a,b) && risks.Cost(a,a)<0);
+    GN_CHECK(!edit(Load,a,b,16,72));
+    GN_CHECK(edit(Load,a,b));
+    GN_CHECK(!edit(AddNode,Vec3(1024,1024,0),b));
+    std::remove(path);
+}
+
 static void RunAllTests()
 {
+    GN_RUN(Test_MapEdits);
     GN_RUN(Test_PathBudget);
     GN_RUN(Test_DiskCache);
     GN_RUN(Test_RouteCache);

@@ -108,6 +108,11 @@ bool SaveGrid(const std::string& file,const NavGrid& grid,const NavGenConfig& c,
             if (!r.mask[d]) { r.target[d]=kInvalidNodeId; r.type[d]=kEdgeNone; r.height[d]=0; }
     }
     h.crc=Checksum(records.data(),records.size()*sizeof(Record));
+    return AtomicWrite(file,&h,sizeof(h),records.data(),records.size()*sizeof(Record));
+}
+
+bool AtomicWrite(const std::string& file,const void* header,size_t bytes,const void* data,size_t size)
+{
 #ifdef _WIN32
     auto pid=GetCurrentProcessId();
 #else
@@ -116,8 +121,8 @@ bool SaveGrid(const std::string& file,const NavGrid& grid,const NavGenConfig& c,
     std::string tmp=file+"."+std::to_string(pid)+".tmp";
     File f(std::fopen(tmp.c_str(),"wbx"),std::fclose);
     if (!f) return false;
-    bool ok=std::fwrite(&h,sizeof(h),1,f.get())==1 &&
-            std::fwrite(records.data(),sizeof(Record),h.count,f.get())==h.count;
+    bool ok=std::fwrite(header,1,bytes,f.get())==bytes &&
+            (!size || std::fwrite(data,1,size,f.get())==size);
     if (std::fclose(f.release())!=0) ok=false;
 #ifdef _WIN32
     if (ok) ok=MoveFileExA(tmp.c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0;

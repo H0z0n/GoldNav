@@ -16,7 +16,9 @@ class RiskZones
     std::vector<Zone> zones;
     int next = 1;
 public:
-    void Clear() { zones.clear(); }
+    struct Sphere { Vec3 center; float radius; };
+    std::vector<Sphere> forbidden;
+    void Clear() { zones.clear(); forbidden.clear(); }
     bool Remove(int id)
     {
         for (auto it = zones.begin(); it != zones.end(); ++it)
@@ -53,6 +55,11 @@ public:
     {
         const Vec3 delta = b - a;
         const float length2 = delta.LengthSq();
+        for (const auto& z : forbidden)
+        {
+            float t = length2 ? std::max(0.f,std::min(1.f,Dot(z.center-a,delta)/length2)) : 0;
+            if ((a+delta*t-z.center).LengthSq() <= z.radius*z.radius) return -1;
+        }
         float cost = 0;
         for (const auto& z : zones)
         {
