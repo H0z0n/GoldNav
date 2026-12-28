@@ -165,6 +165,8 @@ private:
         int serial = 0;
         bool autoCrouch = false, crouched = false;
         Vector originalMins, originalMaxs;
+        int standingSequence = -1;
+        float standingRate = 0, standingFrame = 0;
         Animation animations[GN_ANIM_COUNT];
         int avoidance = -1, priority = 0, pathPriority = 50;
         float acceleration = 0, braking = 0;

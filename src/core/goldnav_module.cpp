@@ -547,13 +547,18 @@ void GoldNavModule::Agent::Animate(edict_t* ent, bool running, int slot, float s
 {
     const auto* params = GoldNavModule::Instance().ParamsOf(ent);
     Animation anim;
+    const bool holdCrouch = !running && params && params->crouched &&
+        params->animations[GN_ANIM_CROUCH].sequence >= 0;
+    if (holdCrouch) slot = GN_ANIM_CROUCH;
     if (running && slot == GN_ANIM_IDLE)
         slot = speed < 120 ? GN_ANIM_WALK : GN_ANIM_RUN;
     if (params) anim = params->animations[slot];
+    if (holdCrouch) anim.rate = 0;
     if (running && (slot == GN_ANIM_WALK || slot == GN_ANIM_RUN || slot == GN_ANIM_CROUCH))
     {
         if (params && anim.sequence < 0) anim = params->animations[GN_ANIM_RUN];
-        if (runSequence >= 0) anim = {runSequence, runModel, sequenceRate, 1, 0};
+        if (runSequence >= 0 && slot != GN_ANIM_CROUCH)
+            anim = {runSequence, runModel, sequenceRate, 1, 0};
         if (anim.groundSpeed > 1)
             anim.rate *= std::clamp(speed / anim.groundSpeed, 0.35f, 2.0f);
     }
@@ -692,7 +697,8 @@ void GoldNavModule::UpdatePosture(edict_t* ent, Agent* agent, bool walking)
     if (!ParamsOf(ent)) return;
     auto& p = *ParamsFor(ent);
     if (!p.autoCrouch && !p.crouched) return;
-    const Vector& lo = p.originalMins;
+    Vector lo = p.originalMins;
+    lo.z = PostureMinZ(p.originalMins.z, p.crouched);
     Vector hi = p.originalMaxs;
     if (ent->v.mins != lo || ent->v.maxs.x != hi.x || ent->v.maxs.y != hi.y ||
         ent->v.maxs.z != (p.crouched ? lo.z + 36 : hi.z))
@@ -720,16 +726,39 @@ void GoldNavModule::UpdatePosture(edict_t* ent, Agent* agent, bool walking)
     const bool standing = clear(false, ahead);
     if (WantCrouch(p.crouched, ahead.LengthSq() > 0, standing,
                    !standing && !p.crouched && clear(true, ahead)) == p.crouched) return;
+    lo.z = PostureMinZ(p.originalMins.z, !p.crouched);
     if (p.crouched)
     {
         ent->v.flags &= ~FL_DUCKING;
+        // A stopped agent may have been removed while waiting for headroom.
+        const auto& duck = p.animations[GN_ANIM_CROUCH];
+        if (duck.model == ent->v.modelindex && ent->v.sequence == duck.sequence && p.standingSequence >= 0)
+        {
+            ent->v.sequence = p.standingSequence;
+            ent->v.frame = p.standingFrame;
+            ent->v.framerate = p.standingRate;
+            ent->v.animtime = gpGlobals->time;
+        }
+        p.standingSequence = -1;
     }
     else
     {
+        const auto& idle = p.animations[GN_ANIM_IDLE];
+        const bool hasIdle = idle.sequence >= 0 && idle.model == ent->v.modelindex;
+        const bool saved = agent && agent->savedSequence >= 0;
+        p.standingSequence = hasIdle ? idle.sequence : saved ? agent->savedSequence : ent->v.sequence;
+        p.standingFrame = hasIdle ? 0 : saved ? agent->savedFrame : ent->v.frame;
+        p.standingRate = hasIdle ? idle.rate : saved ? agent->savedRate : ent->v.framerate;
         hi.z = lo.z + 36;
         ent->v.flags |= FL_DUCKING;
     }
     g_engfuncs.pfnSetSize(ent, lo, hi);
+    if (ent->v.origin.z != feet.z - lo.z)
+    {
+        Vector origin = ent->v.origin;
+        origin.z = feet.z - lo.z;
+        g_engfuncs.pfnSetOrigin(ent, origin);
+    }
     p.crouched = !p.crouched;
     if (agent) Emit(ENTINDEX(ent), *agent, GN_CROUCH_CHANGED, p.crouched);
 }
@@ -1678,7 +1707,7 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
         return;
     }
 
-    const EntityHullInfo hull = ComputeEntityHull(ent);
+    EntityHullInfo hull = ComputeEntityHull(ent);
     const Vec3 feet = FromEngine(ent->v.origin) + hull.feetOffset;
 
     auto& t = agent.tactic;
@@ -1824,7 +1853,13 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
     }
 
 
-    if (!agent.airborne) UpdatePosture(ent, &agent, true);
+    if (!agent.airborne)
+    {
+        const bool wasCrouched = limits && limits->crouched;
+        UpdatePosture(ent, &agent, true);
+        if (limits && limits->crouched != wasCrouched)
+            hull = ComputeEntityHull(ent);
+    }
     EntityMoveTracer tracer(ent, hull.feetOffset);
     const float speed = agent.target && agent.follow.Action(agent.follow.currentIndex) == Traversal::Walk
         ? agent.pursuitSpeed : agent.speed;
@@ -2253,7 +2288,7 @@ int GoldNav_GetVersion(void)
 {
     constexpr int kMajor = 1;
     constexpr int kMinor = 8;
-    constexpr int kPatch = 0;
+    constexpr int kPatch = 1;
     return kMajor * 10000 + kMinor * 100 + kPatch;
 }
 

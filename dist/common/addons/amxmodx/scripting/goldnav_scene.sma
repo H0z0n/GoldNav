@@ -170,7 +170,7 @@ stock createGuard(const Float:p[3],Float:yaw)
     goldnav_set_animation(bot,GN_ANIM_FALL,6)
     goldnav_set_animation(bot,GN_ANIM_LAND,2,1.2)
     goldnav_set_animation(bot,GN_ANIM_CLIMB,3,0.8)
-    goldnav_set_animation(bot,GN_ANIM_CROUCH,2)
+    goldnav_set_animation_name(bot,GN_ANIM_CROUCH,"crouchrun")
     goldnav_set_max_drop(bot,0.0)
     return bot
 }

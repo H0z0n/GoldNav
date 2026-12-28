@@ -38,17 +38,20 @@ public start_lab()
     pev(spawn, pev_origin, start)
     pev(dest, pev_origin, goal)
     goal[2] -= 36.0
-    start[2] -= 32.0
     npc = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "info_target"))
     if (!pev_valid(npc)) return
     engfunc(EngFunc_SetModel, npc, model)
-    engfunc(EngFunc_SetSize, npc, Float:{-16.0,-16.0,0.0}, Float:{16.0,16.0,72.0})
+    engfunc(EngFunc_SetSize, npc, Float:{-16.0,-16.0,-36.0}, Float:{16.0,16.0,36.0})
     set_pev(npc, pev_solid, SOLID_BBOX)
     set_pev(npc, pev_movetype, MOVETYPE_PUSHSTEP)
     engfunc(EngFunc_SetOrigin, npc, start)
     engfunc(EngFunc_DropToFloor, npc)
     for (new i; i < 3; i++) zone[i] = (start[i] + goal[i]) * 0.5
     risk = goldnav_set_risk(0, zone, 64.0, 500.0)
+    goldnav_set_animation_name(npc, GN_ANIM_IDLE, "idle1")
+    goldnav_set_animation_name(npc, GN_ANIM_WALK, "walk")
+    goldnav_set_animation_name(npc, GN_ANIM_RUN, "run")
+    goldnav_set_animation_name(npc, GN_ANIM_CROUCH, "crouchrun")
     new duck = goldnav_set_auto_crouch(npc, true)
     new accel = goldnav_set_acceleration(npc, 300.0, 500.0)
     new move = goldnav_move_to(npc, goal, 200.0, GOLDNAV_HULL_AUTO, GOLDNAV_MOVE_EXACT)
@@ -67,7 +70,9 @@ public low_passage()
     new Float:speed = floatsqroot(velocity[0]*velocity[0] + velocity[1]*velocity[1])
     if (speed < 1.0) return
     for (new i; i < 2; ++i) at[i] += 68.0 * velocity[i] / speed
-    at[2] += 54.0
+    new Float:mins[3]
+    pev(npc, pev_mins, mins)
+    at[2] += mins[2] + 54.0
     roof = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "info_target"))
     if (!pev_valid(roof)) return
     engfunc(EngFunc_SetModel, roof, model)

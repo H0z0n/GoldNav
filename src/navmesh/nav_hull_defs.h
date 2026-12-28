@@ -16,6 +16,13 @@ namespace goldnav
     constexpr float kHullLargeHalfWidth = 32.0f;     // 64x64x64 (large_hull)
     constexpr float kHullLargeHeight = 64.0f;
 
+    // Player models pivot at the hull center. Preserve custom foot offsets for other NPCs.
+    constexpr float PostureMinZ(float standingMin, bool crouched)
+    {
+        return crouched && standingMin == -kHullStandingHeight / 2
+            ? -kHullDuckingHeight / 2 : standingMin;
+    }
+
     // A cancelled move may have to remain crouched under a low ceiling.
     inline bool WantCrouch(bool crouched, bool moving, bool standingClear, bool duckClear)
     {

@@ -10,7 +10,13 @@ AMXX-натусы: любая entity (кроме игроков) идёт в у�
 Навигационная сетка строится сама при старте карты (доли секунды – пара секунд), никаких
 файлов waypoint-ов готовить не нужно.
 
-Версия: **1.8.0-dev** · Автор: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+Версия: **1.8.1-dev** · Автор: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+
+## 1.8.1-dev
+
+Исправлено зависание NPC над полом при приседании. У моделей с корпусом от −36 до +36 центр опускается на 18 юнитов, а при вставании возвращается на прежнюю высоту. Для моделей с началом координат у ног сохраняется исходная привязка к полу.
+
+Анимация GN_ANIM_CROUCH имеет приоритет над run_sequence. При остановке в низком проходе NPC удерживает позу до появления свободного места. Примеры goldnav_lab и goldnav_scene используют crouchrun для GIGN.
 
 ## Что нового в 1.8
 
@@ -49,7 +55,7 @@ NPC обходят временные зоны риска и реагируют 
 
 Обновите модули Metamod и AMXX вместе с `goldnav.inc`. Все 10 автоматических тестов прошли на Windows и Linux. Пять сцен проверены на локальном HLDS под Windows.
 
-[Скачать для Windows и Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.8.0-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
+[Скачать для Windows и Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.8.1-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
 
 ## Что нового в 1.2
 

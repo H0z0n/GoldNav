@@ -411,6 +411,10 @@ static void Test_LocalChanges()
 
 static void Test_Posture()
 {
+    GN_CHECK(PostureMinZ(-36.f, true) == -18.f);
+    GN_CHECK(PostureMinZ(-36.f, false) == -36.f);
+    GN_CHECK(PostureMinZ(0.f, true) == 0.f);
+    GN_CHECK(PostureMinZ(-12.f, true) == -12.f);
     GN_CHECK(WantCrouch(false, true, false, true));
     GN_CHECK(!WantCrouch(false, true, false, false));
     GN_CHECK(!WantCrouch(true, true, true, true));
