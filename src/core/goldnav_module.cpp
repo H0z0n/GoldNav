@@ -1,4 +1,6 @@
 #include "goldnav_module.h"
+#include "navmesh/disk_cache.h"
+#include <cstdio>
 #include "navmesh/nav_hull_defs.h"
 #include "pathfollower/crowd.h"
 
@@ -53,6 +55,53 @@ bool GoldNavModule::IsValidEntity(const edict_t* ent)
 
 // --- Генерация навмеша ---
 
+static uint32_t GeometrySignature()
+{
+    uint32_t crc = ConfigDynamicEnabled() ? 1 : 0;
+    for (int i=gpGlobals->maxClients+1; i<gpGlobals->maxEntities; ++i)
+    {
+        const auto* e = INDEXENT(i);
+        if (!e || e->free || !e->pvPrivateData || e->v.solid == SOLID_NOT ||
+            e->v.solid == SOLID_TRIGGER || (e->v.flags & (FL_MONSTER|FL_KILLME))) continue;
+        const auto& v=e->v;
+        float fields[]={v.absmin.x,v.absmin.y,v.absmin.z,v.absmax.x,v.absmax.y,v.absmax.z,
+                        v.angles.x,v.angles.y,v.angles.z,float(v.modelindex),float(v.solid)};
+        crc=Checksum(fields,sizeof(fields),crc);
+    }
+    return crc;
+}
+
+void GoldNavModule::InitMapFiles()
+{
+    m_cachePrefix.clear();
+    m_bsp = 0;
+    const std::string map = STRING(gpGlobals->mapname);
+    if (!ValidMapName(map)) return;
+    char dir[1024]{};
+    g_engfuncs.pfnGetGameDir(dir);
+    if (!dir[0]) return;
+    std::string game(dir);
+    if (!FileChecksum(game+"/maps/"+map+".bsp",m_bsp)) return;
+    auto addons=game+"/addons";
+    auto base=addons+"/goldnav";
+    if (MakeCacheDir(addons) && MakeCacheDir(base) && MakeCacheDir(base+"/cache"))
+        m_cachePrefix=base+"/cache/"+map+".goldnav.";
+}
+
+std::string GoldNavModule::GridFile(NavLayer layer) const
+{
+    return m_cachePrefix+std::to_string(static_cast<int>(layer))+".gnc";
+}
+
+void GoldNavModule::ClearDiskCache()
+{
+    if (!m_active || m_cachePrefix.empty()) return;
+    int removed=0;
+    for (int i=0;i<int(NavLayer::Count);++i)
+        if (std::remove(GridFile(NavLayer(i)).c_str())==0) ++removed;
+    GOLDNAV_LOG_INFO("removed %d GoldNav layer files for current BSP",removed);
+}
+
 void GoldNavModule::StartLayer(NavLayerData& data, NavLayer layer)
 {
     NavGenConfig config;
@@ -66,6 +115,19 @@ void GoldNavModule::StartLayer(NavLayerData& data, NavLayer layer)
     data.initialDone = false;
     data.wasBusy = true;
     data.startedAtMs = PlatformNowMs();
+
+    data.geometry = GeometrySignature();
+    data.loaded = false;
+    if (!m_rebuilding && ConfigDiskCache() && !m_cachePrefix.empty())
+    {
+        try { data.loaded = LoadGrid(GridFile(layer),data.grid,config,m_bsp,data.geometry); }
+        catch (const std::bad_alloc&) { data.loaded=false; }
+        if (data.loaded)
+        {
+            GOLDNAV_LOG_INFO("loaded cached layer %s in %.2f ms",LayerName(layer),PlatformNowMs()-data.startedAtMs);
+            return;
+        }
+    }
 
     std::vector<Vec3> seeds;
     CollectSeedPoints(seeds);
@@ -141,6 +203,15 @@ void GoldNavModule::TickGeneration()
             if (!data.initialDone)
             {
                 data.initialDone = true;
+                if (!data.loaded && ConfigDiskCache() && !m_cachePrefix.empty() && !data.generator.HitNodeLimit()
+                    && data.geometry == GeometrySignature())
+                {
+                    bool saved=false;
+                    try { saved=SaveGrid(GridFile(data.grid.Layer()),data.grid,data.generator.Config(),m_bsp,data.geometry); }
+                    catch (const std::bad_alloc&) {}
+                    GOLDNAV_LOG_INFO("disk cache layer %s: %s (generation %.2f ms)",
+                        LayerName(data.grid.Layer()),saved ? "saved" : "not saved",elapsed);
+                }
                 GOLDNAV_LOG_INFO("navmesh [%s] ready: %u nodes in %u columns, %.1f s%s",
                                  LayerName(static_cast<NavLayer>(i)),
                                  static_cast<unsigned>(data.grid.NodeCount()),
@@ -195,6 +266,7 @@ void GoldNavModule::OnServerActivate()
         if (e && !e->free && e->v.classname && !std::strcmp(STRING(e->v.classname), "func_ladder"))
             m_ladders.push_back({FromEngine(e->v.absmin), FromEngine(e->v.absmax), i});
     }
+    InitMapFiles();
     m_active = true;
     // Основной слой (хуллы 32x32) нужен почти всем — строим сразу. Остальные — по
     // первому запросу.
@@ -225,6 +297,7 @@ void GoldNavModule::RequestRebuild()
     }
 
     m_routes.Clear();
+    m_rebuilding = true;
     GOLDNAV_LOG_INFO("navmesh rebuild requested");
     for (size_t i = 0; i < static_cast<size_t>(NavLayer::Count); ++i)
     {
@@ -234,6 +307,7 @@ void GoldNavModule::RequestRebuild()
         }
     }
     EnsureLayer(NavLayer::Medium);
+    m_rebuilding = false;
 
     // Пути построены по старому графу — пусть идущие entity перепланируют.
     for (auto& entry : m_agents)

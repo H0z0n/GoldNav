@@ -1,5 +1,7 @@
 // Обновление 1.1: динамические препятствия, прыжки, плавность.
 #include "micro_test.h"
+#include "navmesh/disk_cache.h"
+#include <cstdio>
 #include "navmesh/route_cache.h"
 #include "pathfollower/formation.h"
 #include "navmesh/tactics.h"
@@ -569,8 +571,39 @@ static void Test_RouteCache()
     GN_CHECK(cache.Size()==0);
 }
 
+static void Test_DiskCache()
+{
+    GN_CHECK(!ValidMapName("../bad") && ValidMapName("de_dust2"));
+    GN_CHECK(Checksum("123456789",9)==0xcbf43926u);
+    BoxWorld world;
+    AddRoom(world,192);
+    NavGrid original,loaded;
+    NavGenConfig config;
+    NavMeshGenerator gen;
+    gen.Begin(original,world,NavLayer::Medium,config);
+    gen.AddSeed(Vec3(0,0,10));
+    gen.RunToCompletion();
+    const char* file="goldnav-unit-grid.gnc";
+    GN_CHECK(SaveGrid(file,original,config,42,17));
+    GN_CHECK(!LoadGrid(file,loaded,config,41,17));
+    GN_CHECK(!LoadGrid(file,loaded,config,42,18));
+    GN_CHECK(LoadGrid(file,loaded,config,42,17));
+    GN_CHECK(loaded.NodeCount()==original.NodeCount());
+    NavPathPlanner planner;
+    GN_CHECK(planner.Plan(loaded,&world,Vec3(-120,0,0),Vec3(120,0,0),HullIndex::Standing,PlanConfig()).status==PlanStatus::Found);
+    config.cellSize=32;
+    GN_CHECK(!LoadGrid(file,loaded,config,42,17));
+    config.cellSize=16;
+    FILE* f=std::fopen(file,"r+b");
+    if (f) { std::fseek(f,-1,SEEK_END); std::fputc(255,f); std::fclose(f); }
+    GN_CHECK(!LoadGrid(file,loaded,config,42,17));
+    GN_CHECK(SaveGrid(file,original,config,42,17));
+    std::remove(file);
+}
+
 static void RunAllTests()
 {
+    GN_RUN(Test_DiskCache);
     GN_RUN(Test_RouteCache);
     GN_RUN(Test_Formation);
     GN_RUN(Test_Cover);

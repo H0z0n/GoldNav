@@ -51,3 +51,7 @@ Baseline 1.6 100 NPC: build/bench-16-100.log. Изначально не хват
 build/bench-16-200.log: 6/200 за 20 с, p50/95/99 модуля 12.18/15.48/23.43 мс, 91.18 MiB. Лимит edicts 1845, старт 93. Базовые процессы закрыты. Следом 7.1.
 7.1 route_cache.h, core/config и goldnav_module, admin_commands, test_dynamic. Сборка Windows.
 7.1 Windows 10/10, Test_RouteCache. goldnav_route_cache 0..1024, TTL 5 с, goldnav_status. Далее 7.2 дисковый кэш.
+7.2 CMakeLists, navmesh/disk_cache.*, test_dynamic. Формат v1, CRC32 и проверка графа, атомарная запись. Проверка Windows.
+7.2 сериализация CTest 10/10, подключены cvar goldnav_disk_cache, goldnav_cache_clear/info и обход чтения при goldnav_rebuild. Проверка Windows и двух запусков HLDS.
+На реальной de_dust2 одна связь без разрешённых вариантов сохраняла target. Декодер отклонил файл. Нормализую отсутствующие связи перед записью и повторяю проверку.
+7.2 Windows 10/10. build/cache17-1.log generation 580.19 ms, build/cache17-2.log loaded 12.50 ms, 30137 узлов. Время слоя без BSP CRC и процесса. Далее 7.3 бюджет и очередь.

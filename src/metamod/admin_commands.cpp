@@ -12,6 +12,7 @@
 
 #include "core/goldnav_module.h"
 #include "core/logger.h"
+#include "core/config.h"
 
 namespace goldnav {
 
@@ -25,6 +26,11 @@ void Print(const char* fmt, ...)
     std::vsnprintf(line, sizeof(line), fmt, args);
     va_end(args);
     SERVER_PRINT(line);
+}
+
+void Cmd_ClearCache()
+{
+    GoldNavModule::Instance().ClearDiskCache();
 }
 
 void Cmd_GoldNavRebuild()
@@ -41,6 +47,8 @@ void Cmd_GoldNavStatus()
     Print("[GoldNav] status: navReady=%d, entities being moved: %u\n",
           module.IsReady() ? 1 : 0, static_cast<unsigned>(module.AgentCount()));
 
+    Print("  disk cache: enabled=%d bsp=%08x medium_loaded=%d\n", ConfigDiskCache(),module.MapChecksum(),
+          module.Layer(NavLayer::Medium).loaded);
     const auto& routes = module.Routes();
     Print("  route cache: %u hits=%u misses=%u invalidations=%u\n",
           static_cast<unsigned>(routes.Size()),routes.hits,routes.misses,routes.invalidations);
@@ -171,6 +179,8 @@ void Cmd_GoldNavDump()
 
 void RegisterAdminCommands()
 {
+    REG_SVR_COMMAND("goldnav_cache_clear", Cmd_ClearCache);
+    REG_SVR_COMMAND("goldnav_cache_info", Cmd_GoldNavStatus);
     REG_SVR_COMMAND("goldnav_rebuild", Cmd_GoldNavRebuild);
     REG_SVR_COMMAND("goldnav_status", Cmd_GoldNavStatus);
     REG_SVR_COMMAND("goldnav_stats", +[]() {

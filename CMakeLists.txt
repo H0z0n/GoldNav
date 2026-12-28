@@ -61,6 +61,7 @@ add_library(goldnav_core STATIC
     src/platform/platform_time.cpp
     src/navmesh/nav_hull_defs.cpp
     src/navmesh/nav_grid.cpp
+    src/navmesh/disk_cache.cpp
     src/navmesh/nav_probe.cpp
     src/navmesh/obstacle_set.cpp
     src/navmesh/nav_generator.cpp

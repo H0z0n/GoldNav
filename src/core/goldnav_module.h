@@ -4,6 +4,7 @@
 #pragma once
 
 #include <vector>
+#include <string>
 #include <unordered_map>
 
 #include <extdll.h>
@@ -31,6 +32,8 @@ struct NavLayerData
     bool started = false;     // генерация запускалась
     bool initialDone = false; // первичная заливка от спавнов завершена
     bool wasBusy = false;
+    bool loaded = false;
+    uint32_t geometry = 0;
     double startedAtMs = 0.0;
 };
 
@@ -80,6 +83,8 @@ public:
     size_t TrackedObjectCount() const { return m_tracker.TrackedCount(); }
 
     void RequestRebuild();
+    void ClearDiskCache();
+    uint32_t MapChecksum() const { return m_bsp; }
 
     const NavLayerData& Layer(NavLayer layer) const { return m_layers[static_cast<size_t>(layer)]; }
 
@@ -217,6 +222,11 @@ private:
     std::vector<int> m_updateOrder;
     std::vector<FinishedEvent> m_finished;
     bool m_updating = false;
+    std::string m_cachePrefix;
+    uint32_t m_bsp = 0;
+    bool m_rebuilding = false;
+    std::string GridFile(NavLayer layer) const;
+    void InitMapFiles();
     bool m_active = false;
     GoldNavMoveCallback m_callback = nullptr;
 };
