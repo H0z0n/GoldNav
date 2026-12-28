@@ -117,7 +117,7 @@ GOLDNAV_API int GoldNav_GetVersion(void); // major*10000 + minor*100 + patch
 
 enum GoldNavEvent {
     GN_STARTED, GN_JUMPED, GN_LANDED, GN_LADDER_ON, GN_LADDER_OFF,
-    GN_STUCK, GN_REPLANNED, GN_LOST, GN_OBSTACLE, GN_CROUCH_CHANGED, GN_PATROL_POINT, GN_EVENT_COUNT
+    GN_STUCK, GN_REPLANNED, GN_LOST, GN_OBSTACLE, GN_CROUCH_CHANGED, GN_PATROL_POINT, GN_RETREAT_RESULT, GN_EVENT_COUNT
 };
 enum GoldNavAnimation {
     GN_ANIM_IDLE, GN_ANIM_WALK, GN_ANIM_RUN, GN_ANIM_JUMP, GN_ANIM_FALL,
@@ -125,6 +125,7 @@ enum GoldNavAnimation {
 };
 typedef void (*GoldNavEventCallback)(int entity, int event, int other, float value);
 GOLDNAV_API void GoldNav_SetEventCallback(GoldNavEventCallback callback);
+GOLDNAV_API bool GoldNav_RetreatFrom(edict_t* ent, edict_t* threat, float distance, float speed, bool strict, int flags);
 GOLDNAV_API bool GoldNav_PatrolStart(edict_t*, const Vector* points, const float* waits, int count, float speed, int mode, int flags);
 GOLDNAV_API bool GoldNav_PatrolPause(edict_t*, bool paused);
 GOLDNAV_API bool GoldNav_SetAcceleration(edict_t*, float acceleration, float braking);

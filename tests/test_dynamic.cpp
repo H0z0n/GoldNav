@@ -1,5 +1,6 @@
 // Обновление 1.1: динамические препятствия, прыжки, плавность.
 #include "micro_test.h"
+#include "navmesh/retreat.h"
 #include "pathfollower/patrol.h"
 #include "navmesh/dirty_box.h"
 #include "navmesh/nav_hull_defs.h"
@@ -463,8 +464,30 @@ static void Test_Patrol()
     GN_CHECK(p.Tick(0) == Patrol::Move && p.index == 0);
 }
 
+static void Test_Retreat()
+{
+    Retreat r;
+    r.danger = Vec3(-20,0,0);
+    r.initial = 20;
+    r.desired = 160;
+    RiskZones risks;
+    PlanResult path;
+    path.points = {r.Candidate(3)};
+    GN_CHECK(!r.Consider(path,risks));
+    path.status = PlanStatus::Found;
+    risks.Set(0,Vec3(80,0,0),20,500,false,0,0);
+    GN_CHECK(r.Consider(path,risks));
+    path.points = {Vec3(0,120,0)};
+    GN_CHECK(r.Consider(path,risks));
+    r.strict = true;
+    GN_CHECK(!r.Consider(path,risks));
+    path.points = {Vec3(-10,0,0)};
+    GN_CHECK(!r.Consider(path,risks));
+}
+
 static void RunAllTests()
 {
+    GN_RUN(Test_Retreat);
     GN_RUN(Test_Patrol);
     GN_RUN(Test_PhysicalSpeed);
     GN_RUN(Test_Posture);

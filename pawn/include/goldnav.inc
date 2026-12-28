@@ -162,6 +162,10 @@ enum {
 
 native bool:goldnav_set_animation(entity, slot, sequence, Float:rate = 1.0);
 native bool:goldnav_set_animation_name(entity, slot, const name[], Float:rate = 1.0);
+
+native bool:goldnav_retreat(entity, threat, Float:distance = 384.0, Float:speed = 200.0, bool:strict = false, flags = 0);
+forward goldnav_retreat_result(entity, bool:success);
+
 #define GOLDNAV_PATROL_ONCE 0
 #define GOLDNAV_PATROL_LOOP 1
 #define GOLDNAV_PATROL_PINGPONG 2

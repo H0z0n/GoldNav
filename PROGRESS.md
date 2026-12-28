@@ -36,3 +36,5 @@ python build/package14.py обновил dist и сверил ZIP CRC и сод�
 1.4 опубликован https://github.com/H0z0n/GoldNav/releases/tag/v1.4.0-dev = main = origin/main. Проверены оба digest GitHub и содержимое архивов против git show. Не публиковать повторно. Ветка release/1.5 от , следующая задача 5.1 патруль.
 5.1 src/pathfollower/patrol.h, core, amxx, API C++/Pawn и tests/test_dynamic.cpp. Сборка Windows, проверка режимов и паузы.
 5.1 Windows 10/10, режимы once, loop, pingpong и сохранение задержки. API docs/public_api.md. Проверить HLDS в примере 1.5.
+5.2 src/navmesh/retreat.h, core, amxx, include, pawn и tests/test_dynamic.cpp. Версия 1.5.0-dev. Проверка Windows.
+Windows 10/10. Исправлен порядок событий отступления в AMXX. Повтор Windows, Linux legacy incremental и демо.

@@ -153,3 +153,8 @@ Enable with `goldnav_set_auto_crouch(entity, true)` or `GoldNav_SetAutoCrouch` b
 `goldnav_patrol(entity, xyz, waits, count, speed, mode, flags)` copies 1–128 triples of foot coordinates from a flat array and one wait in seconds per point. Use GOLDNAV_PATROL_ONCE, GOLDNAV_PATROL_LOOP or GOLDNAV_PATROL_PINGPONG. `goldnav_patrol_point(entity, point)` reports a zero-based index. Pause or resume with `goldnav_patrol_pause(entity, true/false)`. Stop with `goldnav_stop_following`. C++ equivalents are GoldNav_PatrolStart, GoldNav_PatrolPause and GoldNav_StopFollowing.
 
 Передайте плоский массив из 1–128 троек координат ног и массив задержек в секундах. Режимы — один проход, цикл или движение туда и обратно. Нумерация точек с нуля. Пауза сохраняет оставшееся время ожидания, на лестнице или в прыжке откладывается до безопасного участка. Для остановки используйте goldnav_stop_following.
+
+### Retreat / Отступление (1.5)
+`goldnav_retreat(entity, threat, distance, speed, strict, flags)` or GoldNav_RetreatFrom accepts a request. The result arrives in goldnav_retreat_result(entity, bool:success). Horizontal separation is measured in units. Strict mode requires the requested range. Otherwise a reachable point with increased separation is sufficient. The planner samples up to 14 directions and distances and accounts for risk and travel length. It can miss a viable position outside the samples.
+
+Результат запроса приходит в goldnav_retreat_result. Расстояние измеряется по горизонтали. В строгом режиме необходимо достичь указанной дистанции, иначе достаточно увеличить её. Проверяется до 14 вариантов с учётом длины маршрута и опасности. Выборка может пропустить подходящую точку.

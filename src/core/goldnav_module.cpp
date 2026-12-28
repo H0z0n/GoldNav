@@ -475,6 +475,20 @@ void GoldNavModule::Emit(int id, const Agent& a, int event, int other, float val
     m_finished.push_back({id, a.serial, a.request, event, other, value});
 }
 
+bool GoldNavModule::RetreatFrom(edict_t* ent, edict_t* threat, float distance, float speed, bool strict, int flags)
+{
+    if (!IsValidEntity(ent) || !IsValidEntity(threat) || threat == ent || ENTINDEX(threat) <= 0 ||
+        !(distance >= 16 && distance <= 4096 && speed >= 1 && speed <= 2000)) return false;
+    Vec3 feet = FromEngine(ent->v.origin) + ComputeEntityHull(ent).feetOffset;
+    if (!MoveEntityTo(ent,feet,speed,GOLDNAV_HULL_AUTO,flags | GOLDNAV_MOVE_EXACT)) return false;
+    Retreat& r = m_agents.at(ENTINDEX(ent)).retreat;
+    r.threat = ENTINDEX(threat);
+    r.serial = threat->serialnumber;
+    r.desired = distance;
+    r.strict = strict;
+    return true;
+}
+
 bool GoldNavModule::PatrolStart(edict_t* ent, const Vector* points, const float* waits,
                                 int count, float speed, int mode, int flags)
 {
@@ -995,6 +1009,7 @@ bool GoldNavModule::MoveEntityTo(edict_t* ent, const Vec3& goal, float speed, in
             it->second.follow.Action(it->second.follow.currentIndex) != Traversal::Walk)
         {
             Agent& current = it->second;
+            current.retreat = Retreat();
             current.patrol = Patrol();
             current.target = 0;
             current.request = ++m_request;
@@ -1149,6 +1164,20 @@ void GoldNavModule::FinishAgent(int entIndex, edict_t* ent, Agent& agent, int st
     agent.velocity = Vec3();
     agent.jumping = agent.airborne = false;
     agent.ladder = 0;
+    if (agent.retreat.threat)
+    {
+        const auto& r = agent.retreat;
+        auto* threat = GoldNav_EdictByIndex(r.threat);
+        if (state == GOLDNAV_STATE_ARRIVED && ent && IsValidEntity(threat) && threat->serialnumber == r.serial)
+        {
+            float range = Distance2D(FromEngine(ent->v.origin),FromEngine(threat->v.origin));
+            if (range < r.desired && (r.strict || range <= r.initial + 4)) state = GOLDNAV_STATE_FAILED;
+        }
+        else state = GOLDNAV_STATE_FAILED;
+        agent.state = state;
+        Emit(entIndex,agent,GN_RETREAT_RESULT,state == GOLDNAV_STATE_ARRIVED);
+        agent.retreat = Retreat();
+    }
     if (!agent.patrol.stops.empty())
     {
         if (state == GOLDNAV_STATE_ARRIVED)
@@ -1203,6 +1232,41 @@ void GoldNavModule::PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& 
     PlanConfig config = MakePlanConfig(agent.flags, ent);
     config.speed = agent.speed;
     config.gravity = ConfigGravity() * (ent->v.gravity > 0 ? ent->v.gravity : 1);
+    auto& retreat = agent.retreat;
+    if (retreat.threat && !retreat.chosen)
+    {
+        auto* threat = GoldNav_EdictByIndex(retreat.threat);
+        if (!IsValidEntity(threat) || threat->serialnumber != retreat.serial)
+        {
+            FinishAgent(entIndex,ent,agent,GOLDNAV_STATE_FAILED);
+            return;
+        }
+        if (!retreat.sample)
+        {
+            retreat.origin = feet;
+            retreat.danger = FromEngine(threat->v.origin);
+            retreat.initial = Distance2D(feet,retreat.danger);
+        }
+        // At most one reachability test per agent per frame.
+        config.allowPartial = false;
+        Vec3 candidate = retreat.Candidate(retreat.sample++);
+        auto node = layer.grid.FindNearestNode(candidate,VariantOfHull(planHull),96,2);
+        if (node != kInvalidNodeId)
+        {
+            ++m_paths;
+            auto path = m_planner.Plan(layer.grid,&m_navWorld,feet,layer.grid.Node(node).pos,planHull,config);
+            retreat.Consider(path,m_risks);
+        }
+        if (retreat.sample < 14) return;
+        if (retreat.best == -1e30f)
+        {
+            FinishAgent(entIndex,ent,agent,GOLDNAV_STATE_FAILED);
+            return;
+        }
+        retreat.chosen = true;
+        agent.goal = retreat.destination;
+        return;
+    }
     if (config.jumpLength > 0 && !agent.goalSeeded)
     {
         agent.goalSeeded = true;
@@ -1294,6 +1358,31 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
     const EntityHullInfo hull = ComputeEntityHull(ent);
     const Vec3 feet = FromEngine(ent->v.origin) + hull.feetOffset;
 
+    if (agent.retreat.threat && !agent.airborne &&
+        agent.follow.Action(agent.follow.currentIndex) == Traversal::Walk)
+    {
+        auto& r = agent.retreat;
+        auto* source = GoldNav_EdictByIndex(r.threat);
+        if (!IsValidEntity(source) || source->serialnumber != r.serial)
+        {
+            FinishAgent(entIndex,ent,agent,GOLDNAV_STATE_FAILED);
+            return;
+        }
+        Vec3 danger = FromEngine(source->v.origin);
+        if (Distance2D(feet,danger) >= r.desired)
+        {
+            FinishAgent(entIndex,ent,agent,GOLDNAV_STATE_ARRIVED);
+            return;
+        }
+        if (r.sample && Distance2D(danger,r.danger) > 64)
+        {
+            r.chosen = false;
+            r.sample = 0;
+            r.best = -1e30f;
+            agent.state = GOLDNAV_STATE_PENDING;
+            agent.follow.Reset();
+        }
+    }
     auto& patrol = agent.patrol;
     if (!patrol.stops.empty() && !agent.airborne &&
         agent.follow.Action(agent.follow.currentIndex) == Traversal::Walk)
@@ -1715,6 +1804,9 @@ void GoldNav_StopFollowing(edict_t* entity)
 }
 
 void GoldNav_SetEventCallback(GoldNavEventCallback cb) { GoldNavModule::Instance().SetEventCallback(cb); }
+bool GoldNav_RetreatFrom(edict_t* ent, edict_t* threat, float distance, float speed, bool strict, int flags)
+{ return GoldNavModule::Instance().RetreatFrom(ent, threat, distance, speed, strict, flags); }
+
 bool GoldNav_PatrolStart(edict_t* e, const Vector* points, const float* waits, int count, float speed, int mode, int flags)
 { return GoldNavModule::Instance().PatrolStart(e,points,waits,count,speed,mode,flags); }
 
