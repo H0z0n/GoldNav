@@ -248,7 +248,9 @@ FollowStep PathFollower::Update(FollowState& state, IMoveTracer& tracer, MoverSt
         // Идём наискось: вбок и вперёд. Давление вперёд прижимает к препятствию, и
         // скольжение ведёт вдоль его грани ровно до угла — без лишнего крюка.
         state.sidestepTimeLeft -= dt;
-        wishDir = (direction + state.sidestepDir).Normalized();
+        // In a packed lane, pushing forward pins both agents against the contact.
+        // Let one sidestep window create lateral clearance first.
+        wishDir = state.congested ? state.sidestepDir : (direction + state.sidestepDir).Normalized();
         if (wishDir.LengthSq() < 0.5f)
         {
             wishDir = state.sidestepDir;
@@ -347,7 +349,12 @@ FollowStep PathFollower::Update(FollowState& state, IMoveTracer& tracer, MoverSt
     {
         Vec3 tangent(-outcome.blockNormal.y, outcome.blockNormal.x, 0.0f);
         const float along = Dot(tangent, direction);
-        if (std::fabs(along) < 0.15f)
+        if (state.congested)
+        {
+            Vec3 right(direction.y,-direction.x,0);
+            if (Dot(tangent,right)<0) tangent=tangent*(-1.f);
+        }
+        else if (std::fabs(along) < 0.15f)
         {
             tangent = tangent * static_cast<float>(state.sidestepSign); // в лоб — сторона по очереди
         }

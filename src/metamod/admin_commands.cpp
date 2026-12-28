@@ -1,6 +1,7 @@
 #include "admin_commands.h"
 
 #include <cstdlib>
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -98,7 +99,12 @@ void Cmd_GoldNavFindPath()
     const int hull = (CMD_ARGC() >= 8) ? std::atoi(CMD_ARGV(7)) : 2;
 
     std::vector<Vec3> path;
-    const bool found = GoldNavModule::Instance().FindPath(from, to, hull, path);
+    const int repeat = CMD_ARGC() > 8 ? std::clamp(std::atoi(CMD_ARGV(8)),1,100) : 1;
+    const double start = PlatformNowMs();
+    bool found = false;
+    for (int i=0; i<repeat; ++i)
+        if (!(found = GoldNavModule::Instance().FindPath(from,to,hull,path))) break;
+    if (repeat>1 && found) Print("[GoldNav] benchmark %d routes in %.3f ms\n",repeat,PlatformNowMs()-start);
 
     if (!found)
     {

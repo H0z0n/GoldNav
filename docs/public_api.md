@@ -166,3 +166,8 @@ Enable with `goldnav_set_auto_crouch(entity, true)` or `GoldNav_SetAutoCrouch` b
 Укрытие проверяется лучами к корпусу и голове. На выбор влияют длина маршрута, риск и видимость на пути. Проверка повторяется каждые 0,2 с. Таймаут в секундах ограничивает занятие позиции. Выборка конечна и может пропустить пригодную позицию.
 
 Строй задаётся каждому участнику отдельно. Используйте один тип и шаг 36–256 для всей группы. Сначала назначаются меньшие номера ролей, затем меньшие индексы. При сужении строй следует колонной по истории движения лидера. После освобождения слотов строй восстанавливается. Остановка через goldnav_stop_following.
+
+### Path scheduling / Приоритет пути (1.7)
+`goldnav_set_path_priority(entity, priority)` maps to GoldNav_SetCrowdOption option 3. Range 0–100, default 50. Target tracking adds 20. Each 10 ms in the queue adds one more point. A new destination replaces the NPC’s pending destination while preserving its wait. goldnav_stop_following cancels the entry.
+
+Приоритет от 0 до 100, по умолчанию 50. Преследование добавляет 20, ожидание добавляет единицу за каждые 10 мс. Новая цель заменяет имеющуюся заявку с сохранением времени ожидания. Остановка отменяет заявку.

@@ -47,6 +47,7 @@ struct FollowState
 
     // Текущая горизонтальная скорость (для инерции). Переживает смену пути.
     Vec3 velocity;
+    bool congested = false;
     Vec3 steering;
     float pace = 1;
 

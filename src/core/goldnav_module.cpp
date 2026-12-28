@@ -796,6 +796,7 @@ void GoldNavModule::UpdateCrowd()
     {
         auto& a = m_agents.at(id);
         a.waitLadder = false;
+        a.follow.congested = false;
         a.follow.steering = Vec3();
         a.follow.pace = 1;
         if (a.state != GOLDNAV_STATE_MOVING && a.state != GOLDNAV_STATE_PENDING) continue;
@@ -892,16 +893,33 @@ void GoldNavModule::UpdateCrowd()
                 continue;
             }
         }
+        f.congested = bodies.size()>=32 && a.obstacle>0 && IsBeingMoved(a.obstacle);
         const auto steer = AvoidNeighbors(b,bodies,f.path[f.currentIndex],a.speed);
         if (steer.side.LengthSq() > 0)
         {
             auto dir = f.path[f.currentIndex]-b.feet;
             dir.z=0;
             const Vec3 test = b.feet+(dir.Normalized()+steer.side).Normalized()*24;
-            ProbeConfig probe;
-            probe.maxDrop = 0;
-            if (ProbeMove(m_navWorld,b.feet,test.x,test.y,ComputeEntityHull(INDEXENT(b.id)).hull,probe).kind == ProbeKind::Walk)
+            // A sweep through a dense crowd can hit other NPCs repeatedly. Consult
+            // the floor graph for steering only; GroundMove still traces the real hull.
+            auto hull = ComputeEntityHull(INDEXENT(b.id)).hull;
+            const auto& grid = Layer(LayerOfHull(hull)).grid;
+            const int variant = VariantOfHull(hull);
+            int gx,gy;
+            grid.WorldToCell(b.feet,gx,gy);
+            auto start = grid.FindNodeInColumn(gx,gy,b.feet.z,8);
+            grid.WorldToCell(test,gx,gy);
+            auto end = grid.FindNodeInColumn(gx,gy,b.feet.z,8);
+            if (start != kInvalidNodeId && end != kInvalidNodeId &&
+                grid.LineOfSight(start,end,variant,0) && m_risks.Cost(b.feet,test)>=0)
                 f.steering = steer.side;
+            else if (bodies.size()<32)
+            {
+                ProbeConfig probe;
+                probe.maxDrop = 0;
+                if (ProbeMove(m_navWorld,b.feet,test.x,test.y,hull,probe).kind == ProbeKind::Walk)
+                    f.steering = steer.side;
+            }
         }
         f.pace = steer.pace;
     }
