@@ -19,3 +19,5 @@
 Все пять выпусков ожидают проверки и публикации. git ls-remote origin подтвердил базу. Подмодули доступны, найдены LLVM-MinGW, Ninja, Pawn, HLDS и WSL Ubuntu с Docker goldnav-build (wsl -u root). Далее базовая сборка cmake --preset windows-llvm-mingw-i686 и интеграция зон в планировщик.
  + изменения src/navmesh, core, amxx, include, pawn/include и tests/test_path_planner.cpp. Добавлены сферы риска, A*, сглаживание, проверка шага и API. Запускаю cmake --build --preset windows-llvm-mingw-i686, затем ctest --test-dir build/windows-llvm-mingw-i686.
 4.1 Windows Release DLL и 10/10 CTest успешно, включая обход, запрет без обхода, замену, истечение, удаление. API в docs/public_api.md. Проверка в движении на HLDS и Linux впереди. Далее 4.2 локальная инвалидация и ожидание.
+4.2 src/metamod/obstacle_tracker.*, navmesh/dirty_box.h, core/goldnav_module.*, tests/test_dynamic.cpp. Отслеживание углов BSP, локальная проверка сегментов и ожидание. Повторяю Windows build и CTest.
+После исправления неполной правки трекера Windows 10/10, включая test_dynamic. Документированы ограничения остановившихся платформ. Нужны проверки на HLDS. Далее 4.3.

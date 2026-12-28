@@ -122,6 +122,7 @@ void ObstacleTracker::InitialScan(ObstacleSet& obstacles, const ExcludePredicate
         Record record;
         record.serial = ent->serialnumber;
         record.isBrush = (kind == Kind::Brush);
+        record.angles = record.stableAngles = Vec3(ent->v.angles.x, ent->v.angles.y, ent->v.angles.z);
         record.mins = record.stableMins = mins;
         record.maxs = record.stableMaxs = maxs;
         record.hasStable = true;
@@ -181,6 +182,7 @@ void ObstacleTracker::Update(float now, ObstacleSet& obstacles, const ExcludePre
             Record record;
             record.serial = ent->serialnumber;
             record.isBrush = (kind == Kind::Brush);
+            record.angles = Vec3(ent->v.angles.x, ent->v.angles.y, ent->v.angles.z);
             record.mins = mins;
             record.maxs = maxs;
             record.lastChange = now;
@@ -192,8 +194,10 @@ void ObstacleTracker::Update(float now, ObstacleSet& obstacles, const ExcludePre
         Record& record = it->second;
         record.seen = true;
 
-        if (Differs(record.mins, mins) || Differs(record.maxs, maxs))
+        const Vec3 angles(ent->v.angles.x, ent->v.angles.y, ent->v.angles.z);
+        if ((record.isBrush && Differs(record.angles, angles)) || Differs(record.mins, mins) || Differs(record.maxs, maxs))
         {
+            record.angles = Vec3(ent->v.angles.x, ent->v.angles.y, ent->v.angles.z);
             record.mins = mins;
             record.maxs = maxs;
             record.lastChange = now;
@@ -215,7 +219,7 @@ void ObstacleTracker::Update(float now, ObstacleSet& obstacles, const ExcludePre
             continue;
         }
 
-        const bool moved = !record.hasStable || Differs(record.stableMins, mins) || Differs(record.stableMaxs, maxs);
+        const bool moved = !record.hasStable || (record.isBrush && Differs(record.stableAngles, angles)) || Differs(record.stableMins, mins) || Differs(record.stableMaxs, maxs);
         if (!moved && (record.isBrush || record.registered))
         {
             continue;
@@ -233,6 +237,7 @@ void ObstacleTracker::Update(float now, ObstacleSet& obstacles, const ExcludePre
             record.registered = true;
             outDirty.push_back(MakeDirty(mins, maxs));
         }
+        record.stableAngles = angles;
         record.stableMins = mins;
         record.stableMaxs = maxs;
         record.hasStable = true;

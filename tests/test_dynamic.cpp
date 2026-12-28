@@ -1,5 +1,6 @@
 // Обновление 1.1: динамические препятствия, прыжки, плавность.
 #include "micro_test.h"
+#include "navmesh/dirty_box.h"
 #include "fixtures/nav_sim.h"
 #include "navmesh/obstacle_set.h"
 
@@ -387,8 +388,20 @@ static void Test_Acceleration_RampsUpFromStandstill()
     GN_CHECK(std::fabs(reached - speed) < speed * 0.03f); // вышли ровно на заданную скорость
 }
 
+static void Test_LocalChanges()
+{
+    DirtyBox door{Vec3(-5,-24,0), Vec3(5,24,96)};
+    GN_CHECK(door.Intersects(Vec3(-100,0,0), Vec3(100,0,0)));
+    GN_CHECK(!door.Intersects(Vec3(-100,90,0), Vec3(100,90,0)));
+    GN_CHECK(!door.Intersects(Vec3(-100,0,150), Vec3(100,0,150)));
+    DirtyBox lift{Vec3(-64,-64,100), Vec3(64,64,108)};
+    GN_CHECK(lift.Intersects(Vec3(0,0,108), Vec3(0,0,108)));
+    GN_CHECK(!lift.Intersects(Vec3(0,0,0), Vec3(0,0,0)));
+}
+
 static void RunAllTests()
 {
+    GN_RUN(Test_LocalChanges);
     GN_RUN(Test_JumpEdges_AreBuiltOnlyUpToMaxJump);
     GN_RUN(Test_JumpHeight_IsPerEntity);
     GN_RUN(Test_Follower_JumpsOntoLedge);

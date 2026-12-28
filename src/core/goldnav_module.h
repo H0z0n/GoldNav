@@ -105,6 +105,7 @@ private:
         bool jumping = false, airborne = false;
         Vec3 velocity;
         int runSequence = -1;
+        float passageDeadline = 0, passageRetry = 0;
         bool replanOnLanding = false;
         float sequenceRate = 0;
         float runFrame = 0;

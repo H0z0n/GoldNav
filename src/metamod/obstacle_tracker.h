@@ -21,13 +21,9 @@
 
 #include "navmesh/obstacle_set.h"
 
-namespace goldnav {
+#include "navmesh/dirty_box.h"
 
-struct DirtyBox
-{
-    Vec3 mins;
-    Vec3 maxs;
-};
+namespace goldnav {
 
 class ObstacleTracker
 {
@@ -56,6 +52,7 @@ private:
     {
         int serial = 0;
         bool isBrush = false;
+        Vec3 angles, stableAngles;
         Vec3 mins, maxs;             // текущие границы
         Vec3 stableMins, stableMaxs; // границы, учтённые в навмеше
         bool hasStable = false;

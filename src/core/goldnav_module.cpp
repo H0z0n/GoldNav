@@ -148,9 +148,7 @@ void GoldNavModule::TickGeneration()
             }
             else
             {
-                // Граф обновился (открылась дверь, поставили ящик, досеяли область) —
-                // идущим entity стоит перепланировать путь.
-                m_navChanged = true;
+                // InvalidateRegion already marked the affected routes.
                 if (ConfigDebugDrawEnabled())
                 {
                     GOLDNAV_LOG_INFO("navmesh [%s] updated: %u nodes, %u obstacles", LayerName(static_cast<NavLayer>(i)),
@@ -268,6 +266,30 @@ bool GoldNavModule::IsBeingMoved(int entIndex) const
 
 void GoldNavModule::InvalidateRegion(const DirtyBox& box)
 {
+    for (auto& entry : m_agents)
+    {
+        Agent& agent = entry.second;
+        if (agent.state != GOLDNAV_STATE_MOVING || !agent.hasLastFeet) continue;
+        Vec3 prev = agent.lastFeet;
+        for (size_t i = agent.follow.currentIndex; i < agent.follow.path.size(); ++i)
+        {
+            Vec3 next = agent.follow.path[i];
+            if (box.Intersects(prev, next))
+            {
+                if (agent.airborne || agent.follow.Action(agent.follow.currentIndex) != Traversal::Walk)
+                    agent.replanOnLanding = true;
+                else
+                {
+                    agent.state = GOLDNAV_STATE_PENDING;
+                    agent.velocity = Vec3();
+                }
+                if (!agent.passageDeadline) agent.passageDeadline = gpGlobals->time + 3;
+                agent.passageRetry = 0;
+                break;
+            }
+            prev = next;
+        }
+    }
     for (NavLayerData& data : m_layers)
     {
         if (data.started)
@@ -1060,6 +1082,13 @@ void GoldNavModule::PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& 
     }
     ++m_paths;
     PlanResult plan = m_planner.Plan(layer.grid, &m_navWorld, feet, agent.goal, planHull, config);
+    if (plan.status != PlanStatus::Found && gpGlobals->time < agent.passageDeadline)
+    {
+        agent.passageRetry = gpGlobals->time + 0.25f;
+        agent.state = GOLDNAV_STATE_PENDING;
+        return;
+    }
+    agent.passageDeadline = agent.passageRetry = 0;
 
     if (plan.status == PlanStatus::NoStartNode || plan.status == PlanStatus::NoGoalNode)
     {
@@ -1166,7 +1195,7 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
             return;
         }
 
-        PlanAgent(ent, agent, hull);
+        if (gpGlobals->time >= agent.passageRetry) PlanAgent(ent, agent, hull);
         if (agent.state != GOLDNAV_STATE_MOVING)
         {
             agent.Animate(ent, false);
@@ -1242,6 +1271,21 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
     const int obstacle = step.blocked ? std::max(0,step.blockEntity) : step.touchedEntity;
     if (obstacle >= 0 && agent.obstacle != obstacle) Emit(entIndex,agent,GN_OBSTACLE,obstacle);
     agent.obstacle = obstacle;
+    if (step.blocked && obstacle > 0 && obstacle < gpGlobals->maxEntities &&
+        agent.mover.onGround && !climbing && step.speed < 1 && !step.jumped)
+    {
+        edict_t* brush = INDEXENT(obstacle);
+        if (brush && !brush->free && brush->v.solid == SOLID_BSP && agent.replans < kMaxReplans)
+        {
+            ++agent.replans;
+            agent.sinceReplan = 0;
+            agent.state = GOLDNAV_STATE_PENDING;
+            agent.passageRetry = gpGlobals->time + 0.35f;
+            agent.passageDeadline = gpGlobals->time + 3;
+            if (!(agent.flags & GOLDNAV_MOVE_NO_TOUCH)) EmulateTouch(ent, obstacle);
+            return;
+        }
+    }
     if (step.result == FollowResult::Stuck)
     {
         agent.stuckUntil = gpGlobals->time + 0.5f;
