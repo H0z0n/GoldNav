@@ -17,6 +17,7 @@
 #include "pathfollower/formation.h"
 #include "navmesh/retreat.h"
 #include "navmesh/tactics.h"
+#include "navmesh/route_cache.h"
 #include "metamod/engine_collision_world.h"
 #include "metamod/obstacle_tracker.h"
 #include "navmesh/obstacle_set.h"
@@ -74,6 +75,7 @@ public:
     void SetEntityJumpHeight(edict_t* ent, float height);
     void SetEntityMaxDrop(edict_t* ent, float height);
 
+    const RouteCache& Routes() const { return m_routes; }
     size_t ObstacleCount() const { return m_obstacles.Count(); }
     size_t TrackedObjectCount() const { return m_tracker.TrackedCount(); }
 
@@ -206,6 +208,8 @@ private:
     RiskZones m_risks;
     bool m_navChanged = false;
     std::unordered_map<int, EntityParams> m_params;   // ключ — ENTINDEX
+    RouteCache m_routes;
+    PlanResult PlanCached(const NavGrid&, const RouteKey&, const PlanConfig&);
     NavPathPlanner m_planner;
     PathFollower m_follower;
 

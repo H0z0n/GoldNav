@@ -49,3 +49,5 @@ Windows 10/10, Pawn 6/6, HLDS PID 17560 остановлен. build/GoldNav-1.5.
 Baseline 1.6 100 NPC: build/bench-16-100.log. Изначально не хватило мест для 200 (162), расширен поиск точек на T spawn после первых 400 проб, первые 100 не изменены. Закрыт PID 22820 и исправлен finally bench.ps1.
 Для 200 NPC оценка p50/p95/p99 упёрлась в верхний предел 10 мс. Расширил до 50 мс и повторяю baseline только 200. Первый лог build/bench-16-200-capped.log.
 build/bench-16-200.log: 6/200 за 20 с, p50/95/99 модуля 12.18/15.48/23.43 мс, 91.18 MiB. Лимит edicts 1845, старт 93. Базовые процессы закрыты. Следом 7.1.
+7.1 route_cache.h, core/config и goldnav_module, admin_commands, test_dynamic. Сборка Windows.
+7.1 Windows 10/10, Test_RouteCache. goldnav_route_cache 0..1024, TTL 5 с, goldnav_status. Далее 7.2 дисковый кэш.

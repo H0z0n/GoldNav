@@ -179,6 +179,7 @@ void GoldNavModule::OnServerActivate()
     m_obstacles.Clear();
     m_params.clear();
     m_risks.Clear();
+    m_routes = RouteCache();
     m_navChanged = false;
     m_tracker.Reset();
     if (ConfigDynamicEnabled())
@@ -206,6 +207,7 @@ void GoldNavModule::OnServerDeactivate()
     m_obstacles.Clear();
     m_params.clear();
     m_risks.Clear();
+    m_routes = RouteCache();
     m_tracker.Reset();
     m_agents.clear();
     m_finished.clear();
@@ -222,6 +224,7 @@ void GoldNavModule::RequestRebuild()
         return;
     }
 
+    m_routes.Clear();
     GOLDNAV_LOG_INFO("navmesh rebuild requested");
     for (size_t i = 0; i < static_cast<size_t>(NavLayer::Count); ++i)
     {
@@ -267,6 +270,7 @@ bool GoldNavModule::IsBeingMoved(int entIndex) const
 
 void GoldNavModule::InvalidateRegion(const DirtyBox& box)
 {
+    m_routes.Invalidate(box);
     for (auto& entry : m_agents)
     {
         Agent& agent = entry.second;
@@ -362,7 +366,7 @@ int GoldNavModule::SetRisk(int id, const Vector* center, float radius, float pen
     if (!gpGlobals) return 0;
     int result = center ? m_risks.Set(id, FromEngine(*center), radius, penalty, blocked, ttl, gpGlobals->time)
                         : (m_risks.Remove(id) ? id : 0);
-    if (result) m_navChanged = true;
+    if (result) { m_routes.Clear(); m_navChanged = true; }
     return result;
 }
 
@@ -990,6 +994,16 @@ PlanConfig GoldNavModule::MakePlanConfig(int flags, const edict_t* ent) const
     return config;
 }
 
+PlanResult GoldNavModule::PlanCached(const NavGrid& grid, const RouteKey& key, const PlanConfig& config)
+{
+    m_routes.Resize(ConfigRouteCache());
+    PlanResult plan;
+    if (m_routes.Lookup(key,grid,m_navWorld,config,gpGlobals->time,plan)) return plan;
+    plan = m_planner.Plan(grid,&m_navWorld,key.from,key.to,key.hull,config);
+    m_routes.Put(key,plan,grid.Revision(),gpGlobals->time);
+    return plan;
+}
+
 bool GoldNavModule::FindPath(const Vec3& from, const Vec3& to, int hullType, std::vector<Vec3>& outPath)
 {
     outPath.clear();
@@ -1009,7 +1023,7 @@ bool GoldNavModule::FindPath(const Vec3& from, const Vec3& to, int hullType, std
     config.allowPartial = false;
 
     ++m_paths;
-    PlanResult plan = m_planner.Plan(layer.grid, &m_navWorld, from, to, hull, config);
+    PlanResult plan = PlanCached(layer.grid,RouteKey::Make(from,to,hull,config),config);
     if (plan.status == PlanStatus::NoStartNode || plan.status == PlanStatus::NoGoalNode)
     {
         // Рядом со стартом/целью навмеша нет — досеиваем туда; следующий запрос
@@ -1431,7 +1445,8 @@ void GoldNavModule::PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& 
         if (!layer.generator.IsIdle()) return;
     }
     ++m_paths;
-    PlanResult plan = m_planner.Plan(layer.grid, &m_navWorld, feet, agent.goal, planHull, config);
+    PlanResult plan = PlanCached(layer.grid,RouteKey::Make(feet,agent.goal,planHull,config,
+        FromEngine(ent->v.mins),FromEngine(ent->v.maxs),agent.flags,posture && posture->autoCrouch),config);
     if (plan.status != PlanStatus::Found && gpGlobals->time < agent.passageDeadline)
     {
         agent.passageRetry = gpGlobals->time + 0.25f;
@@ -1823,7 +1838,7 @@ void GoldNavModule::OnStartFrame(float frameTime)
     }
 
     const double tick = PlatformNowMs();
-    if (gpGlobals && m_risks.Expire(gpGlobals->time)) m_navChanged = true;
+    if (gpGlobals && m_risks.Expire(gpGlobals->time)) { m_routes.Clear(); m_navChanged = true; }
     for (auto& pair : m_params)
     {
         if (!pair.second.crouched || IsBeingMoved(pair.first)) continue;

@@ -41,6 +41,9 @@ void Cmd_GoldNavStatus()
     Print("[GoldNav] status: navReady=%d, entities being moved: %u\n",
           module.IsReady() ? 1 : 0, static_cast<unsigned>(module.AgentCount()));
 
+    const auto& routes = module.Routes();
+    Print("  route cache: %u hits=%u misses=%u invalidations=%u\n",
+          static_cast<unsigned>(routes.Size()),routes.hits,routes.misses,routes.invalidations);
     Print("  dynamic objects: %u tracked, %u standing boxes in navmesh\n",
           static_cast<unsigned>(module.TrackedObjectCount()), static_cast<unsigned>(module.ObstacleCount()));
 

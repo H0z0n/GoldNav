@@ -1,5 +1,6 @@
 // Обновление 1.1: динамические препятствия, прыжки, плавность.
 #include "micro_test.h"
+#include "navmesh/route_cache.h"
 #include "pathfollower/formation.h"
 #include "navmesh/tactics.h"
 #include "navmesh/retreat.h"
@@ -535,8 +536,42 @@ static void Test_Formation()
     GN_CHECK(f.trail.size() == 1);
 }
 
+static void Test_RouteCache()
+{
+    BoxWorld world;
+    AddRoom(world,256);
+    NavGrid grid;
+    BuildNav(world,grid,HullIndex::Standing,{Vec3(0,0,10)});
+    PlanConfig cfg;
+    RouteCache cache;
+    auto key = RouteKey::Make(Vec3(-100,0,0),Vec3(100,0,0),HullIndex::Standing,cfg);
+    NavPathPlanner planner;
+    auto plan = planner.Plan(grid,&world,key.from,key.to,key.hull,cfg);
+    cache.Put(key,plan,grid.Revision(),0);
+    cache.Invalidate({Vec3(-10,150,0),Vec3(10,160,70)});
+    PlanResult out;
+    GN_CHECK(cache.Lookup(key,grid,world,cfg,1,out));
+    auto other = key;
+    other.crouch = true;
+    GN_CHECK(!cache.Lookup(other,grid,world,cfg,1,out));
+    other = key;
+    other.settings[0] += 1;
+    GN_CHECK(!cache.Lookup(other,grid,world,cfg,1,out));
+    cache.Invalidate({Vec3(-10,-20,0),Vec3(10,20,80)});
+    GN_CHECK(cache.Size()==0);
+    cache.Put(key,plan,grid.Revision(),1);
+    GN_CHECK(!cache.Lookup(key,grid,world,cfg,6,out));
+    cache.Put(key,plan,grid.Revision(),6);
+    world.AddSolid(Vec3(-5,-20,0),Vec3(5,20,128));
+    GN_CHECK(!cache.Lookup(key,grid,world,cfg,7,out));
+    cache.Resize(0);
+    cache.Put(key,plan,grid.Revision(),7);
+    GN_CHECK(cache.Size()==0);
+}
+
 static void RunAllTests()
 {
+    GN_RUN(Test_RouteCache);
     GN_RUN(Test_Formation);
     GN_RUN(Test_Cover);
     GN_RUN(Test_Retreat);

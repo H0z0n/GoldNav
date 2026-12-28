@@ -6,6 +6,7 @@
 namespace goldnav {
 
 void RegisterConfigCvars();
+unsigned ConfigRouteCache();
 
 // Размер клетки навигационной сетки в юнитах движка (goldnav_cell_size).
 float ConfigCellSize();
