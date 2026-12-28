@@ -156,3 +156,10 @@ The core and its unit tests build without any SDK: `-DGOLDNAV_BUILD_ENGINE_MODUL
 
 The module does not move players or bots. An entity does not open doors itself (it waits until one is opened, or goes around). Full list:
 [docs/roadmap_deferred.md](docs/roadmap_deferred.md).
+
+## License
+
+Copyright © 2026 H0z0n.
+
+GoldNav is licensed under the [GNU General Public License, version 3](LICENSE) (`GPL-3.0-only`).
+Third-party components retain their respective licenses and copyright notices.

@@ -157,3 +157,10 @@ Windows: [docs/build_windows.md](docs/build_windows.md) · Linux: [docs/build_li
 
 Модуль не двигает игроков и ботов. Entity сама не открывает двери (ждёт, пока откроют, или идёт в обход). Полный
 список: [docs/roadmap_deferred.md](docs/roadmap_deferred.md).
+
+## Лицензия
+
+Copyright © 2026 H0z0n.
+
+GoldNav распространяется на условиях [GNU General Public License версии 3](LICENSE) (`GPL-3.0-only`).
+Для сторонних компонентов действуют их собственные лицензии и уведомления об авторских правах.
