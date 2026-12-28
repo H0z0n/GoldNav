@@ -64,3 +64,7 @@ Linux 10/10, проверены i386 GLIBC до 2.17, libm libc ld-linux libdl, 
 1.7 опубликован https://github.com/H0z0n/GoldNav/releases/tag/v1.7.0-dev . Тег и SHA-256 проверены. Ветка release/1.8. Далее 8.1 редактор и демонстрация.
 8.1 editor.cpp/h, disk_cache, risk_zones, CMake. Отдельный слой правок, проверка связей, undo и откат, контроль BSP. Проверяю сборку ядра.
 Test_MapEdits прошёл, CTest Windows 10/10. Далее подключить overlay к планированию и закрытому интерфейсу администратора.
+Подключаю рабочую сетку к маршрутам, серверную goldnav_edit и GoldNav_Editor, приватные лучи и автозагрузку. Версия 1.8.0-dev.
+Windows 10/10, Pawn 9/9. gn_edit ADMIN_RCON, один редактор, лучи MSG_ONE_UNRELIABLE. Проверка goldnav_edit и маршрутов на loopback, PID build/lab18.pid.
+Локальная QA build/editor18-qa.log: обычный путь 80, с зоной 103, после загрузки 103; unlink/link, отказ дальней связи, delete/add, undo/discard. Далее клиент build/client18, PID build/client18.pid, HLDS build/lab18.pid, временный стенд editorqa только для loopback и вне dist.
+Редактор проверен в реальном клиенте на 127.0.0.1:27914. Вторая загрузка HLDS автоматически применила путь 103. До выдачи ADMIN_RCON команда не изменила слой. После выдачи сработали select/block/resize/undo/save/unblock/load. Видео build/GoldNav-1.8.0-dev-editor.mp4 (окно hl.exe PrintWindow только клиентская область 800×600 15 FPS 19 с, 285 кадров проверены). PID 16716 и 23440 остановлены. build/GoldNav-1.8.0-dev-HLDS.log. Запускаю Linux Docker -j 1 build/linux18.log.

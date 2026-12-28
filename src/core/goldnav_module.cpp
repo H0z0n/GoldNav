@@ -1,5 +1,6 @@
 #include "goldnav_module.h"
 #include "navmesh/disk_cache.h"
+#include "metamod/debug_draw.h"
 #include <cstdio>
 #include "navmesh/nav_hull_defs.h"
 #include "pathfollower/crowd.h"
@@ -74,6 +75,9 @@ static uint32_t GeometrySignature()
 void GoldNavModule::InitMapFiles()
 {
     m_cachePrefix.clear();
+    m_editFile.clear();
+    m_editor = Editor();
+    m_editorInitialized = false;
     m_bsp = 0;
     const std::string map = STRING(gpGlobals->mapname);
     if (!ValidMapName(map)) return;
@@ -86,11 +90,38 @@ void GoldNavModule::InitMapFiles()
     auto base=addons+"/goldnav";
     if (MakeCacheDir(addons) && MakeCacheDir(base) && MakeCacheDir(base+"/cache"))
         m_cachePrefix=base+"/cache/"+map+".goldnav.";
+    if (MakeCacheDir(base+"/edits")) m_editFile=base+"/edits/"+map+".gne";
 }
 
 std::string GoldNavModule::GridFile(NavLayer layer) const
 {
     return m_cachePrefix+std::to_string(static_cast<int>(layer))+".gnc";
+}
+
+bool GoldNavModule::EditMap(const Edit& change, edict_t* viewer, bool refresh)
+{
+    auto& layer = LayerMutable(NavLayer::Medium);
+    if (!m_active || !layer.initialDone || !(change.a.LengthSq()<=1e9f && change.b.LengthSq()<=1e9f)) return false;
+    if (!refresh && change.kind==Draw)
+    {
+        if (!IsValidEntity(viewer) || !(viewer->v.flags & FL_CLIENT)) return false;
+        DrawEditor(viewer,change.a,change.b);
+        return true;
+    }
+    if (!layer.generator.IsIdle()) return false;
+    try
+    {
+        if (!m_editor.Execute(change,layer.grid,m_navWorld,layer.generator.Config().probe,
+            layer.overlay,m_risks,m_editFile,m_bsp,refresh)) return false;
+    }
+    catch (const std::bad_alloc&) { return false; }
+    if (change.kind!=Save)
+    {
+        m_routes.Clear();
+        if (!refresh) m_navChanged=true;
+    }
+    if (!refresh) GOLDNAV_LOG_INFO("editor operation %d, %u records",change.kind,unsigned(m_editor.Count()));
+    return true;
 }
 
 void GoldNavModule::ClearDiskCache()
@@ -110,6 +141,7 @@ void GoldNavModule::StartLayer(NavLayerData& data, NavLayer layer)
     config.probe.maxDrop = ConfigMaxDrop();
     config.maxJump = ConfigMaxJump();
 
+    data.overlay.reset();
     data.generator.Begin(data.grid, m_navWorld, layer, config);
     data.started = true;
     data.initialDone = false;
@@ -227,6 +259,15 @@ void GoldNavModule::TickGeneration()
                                      static_cast<unsigned>(data.grid.NodeCount()),
                                      static_cast<unsigned>(m_obstacles.Count()));
                 }
+            }
+            if (data.grid.Layer()==NavLayer::Medium)
+            {
+                if (!m_editorInitialized)
+                {
+                    m_editorInitialized=true;
+                    if (!m_editFile.empty()) EditMap({Load,{},{},0});
+                }
+                else if (m_editor.Count()) EditMap({},nullptr,true);
             }
         }
         else if (!data.generator.IsIdle() && data.initialDone && !data.wasBusy)
@@ -758,7 +799,7 @@ void GoldNavModule::UpdateFormations()
             const auto hull = ComputeEntityHull(GoldNav_EdictByIndex(id)).hull;
             Vec3 desired = center + f.Offset(yaw);
             // Use the walkable corridor, not a sweep against our own moving members.
-            const auto& grid = EnsureLayer(LayerOfHull(hull)).grid;
+            const auto& grid = EnsureLayer(LayerOfHull(hull)).Routing();
             const int variant = VariantOfHull(hull);
             auto start = grid.FindNearestNode(center,variant,32,1.5f);
             auto end = grid.FindNearestNode(desired,variant,24,1.5f);
@@ -903,7 +944,7 @@ void GoldNavModule::UpdateCrowd()
             // A sweep through a dense crowd can hit other NPCs repeatedly. Consult
             // the floor graph for steering only; GroundMove still traces the real hull.
             auto hull = ComputeEntityHull(INDEXENT(b.id)).hull;
-            const auto& grid = Layer(LayerOfHull(hull)).grid;
+            const auto& grid = Layer(LayerOfHull(hull)).Routing();
             const int variant = VariantOfHull(hull);
             int gx,gy;
             grid.WorldToCell(b.feet,gx,gy);
@@ -1047,7 +1088,7 @@ void GoldNavModule::GetStats(int* counts, float* avg) const
         if (a.state == GOLDNAV_STATE_PENDING) ++counts[1];
         if (a.target) ++counts[2];
     }
-    for (const auto& layer : m_layers) counts[3] += static_cast<int>(layer.grid.NodeCount());
+    for (const auto& layer : m_layers) counts[3] += static_cast<int>(layer.Routing().NodeCount());
     counts[4] = m_paths;
     *avg = m_frames ? static_cast<float>(m_frameMs / m_frames) : 0;
 }
@@ -1118,7 +1159,7 @@ bool GoldNavModule::FindPath(const Vec3& from, const Vec3& to, int hullType, std
     config.allowPartial = false;
 
     ++m_paths;
-    PlanResult plan = PlanCached(layer.grid,RouteKey::Make(from,to,hull,config),config);
+    PlanResult plan = PlanCached(layer.Routing(),RouteKey::Make(from,to,hull,config),config);
     if (plan.status == PlanStatus::NoStartNode || plan.status == PlanStatus::NoGoalNode)
     {
         // Рядом со стартом/целью навмеша нет — досеиваем туда; следующий запрос
@@ -1491,15 +1532,15 @@ void GoldNavModule::PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& 
         const float height = std::max(1.f,GetHullDef(hull.hull).height);
         const Vec3 candidate = tactic.Candidate(tactic.sample);
         ++tactic.sample;
-        auto node = layer.grid.FindNearestNode(candidate,VariantOfHull(planHull),64,2);
+        auto node = layer.Routing().FindNearestNode(candidate,VariantOfHull(planHull),64,2);
         if (node != kInvalidNodeId)
         {
-            Vec3 pos = layer.grid.Node(node).pos;
+            Vec3 pos = layer.Routing().Node(node).pos;
             if ((Distance(pos,feet) <= tactic.radius && IsCovered(m_navWorld,tactic.eye,pos,height)))
             {
                 config.allowPartial = false;
                 ++m_paths;
-                auto plan = m_planner.Plan(layer.grid,&m_navWorld,feet,pos,planHull,config);
+                auto plan = m_planner.Plan(layer.Routing(),&m_navWorld,feet,pos,planHull,config);
                 tactic.Consider(plan,m_risks,m_navWorld,height);
             }
         }
@@ -1531,11 +1572,11 @@ void GoldNavModule::PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& 
         // At most one reachability test per agent per frame.
         config.allowPartial = false;
         Vec3 candidate = retreat.Candidate(retreat.sample++);
-        auto node = layer.grid.FindNearestNode(candidate,VariantOfHull(planHull),96,2);
+        auto node = layer.Routing().FindNearestNode(candidate,VariantOfHull(planHull),96,2);
         if (node != kInvalidNodeId)
         {
             ++m_paths;
-            auto path = m_planner.Plan(layer.grid,&m_navWorld,feet,layer.grid.Node(node).pos,planHull,config);
+            auto path = m_planner.Plan(layer.Routing(),&m_navWorld,feet,layer.Routing().Node(node).pos,planHull,config);
             retreat.Consider(path,m_risks);
         }
         if (retreat.sample < 14) return;
@@ -1555,7 +1596,7 @@ void GoldNavModule::PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& 
         if (!layer.generator.IsIdle()) return;
     }
     ++m_paths;
-    PlanResult plan = PlanCached(layer.grid,RouteKey::Make(feet,agent.goal,planHull,config,
+    PlanResult plan = PlanCached(layer.Routing(),RouteKey::Make(feet,agent.goal,planHull,config,
         FromEngine(ent->v.mins),FromEngine(ent->v.maxs),agent.flags,posture && posture->autoCrouch),config);
     if (plan.status != PlanStatus::Found && gpGlobals->time < agent.passageDeadline)
     {
@@ -2134,6 +2175,12 @@ bool GoldNav_RetreatFrom(edict_t* ent, edict_t* threat, float distance, float sp
 
 bool GoldNav_SeekCover(edict_t* ent, edict_t* target, float radius, float timeout, float speed, int flags)
 { return GoldNavModule::Instance().SeekCover(ent, target, radius, timeout, speed, flags); }
+
+bool GoldNav_Editor(edict_t* viewer, int operation, const Vector* a, const Vector* b, float radius)
+{
+    if (!a || !b || operation<0 || operation>ResizeZone) return false;
+    return GoldNavModule::Instance().EditMap({operation,FromEngine(*a),FromEngine(*b),radius},viewer);
+}
 
 bool GoldNav_JoinFormation(edict_t* ent, edict_t* leader, int shape, int role, float spacing, float speed, int flags)
 { return GoldNavModule::Instance().JoinFormation(ent, leader, shape, role, spacing, speed, flags); }

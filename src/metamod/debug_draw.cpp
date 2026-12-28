@@ -21,9 +21,9 @@ constexpr float kDrawRadius = 160.0f;
 constexpr int kMaxGridBeams = 140;
 constexpr int kMaxPathBeams = 60;
 
-void DrawBeam(const Vector& start, const Vector& end, int r, int g, int b, int width)
+void DrawBeam(const Vector& start, const Vector& end, int r, int g, int b, int width,edict_t* viewer=nullptr)
 {
-    MESSAGE_BEGIN(MSG_BROADCAST, SVC_TEMPENTITY);
+    MESSAGE_BEGIN(viewer ? MSG_ONE_UNRELIABLE : MSG_BROADCAST, SVC_TEMPENTITY, nullptr, viewer);
         WRITE_BYTE(TE_BEAMPOINTS);
         WRITE_COORD(start.x); WRITE_COORD(start.y); WRITE_COORD(start.z);
         WRITE_COORD(end.x); WRITE_COORD(end.y); WRITE_COORD(end.z);
@@ -47,6 +47,47 @@ void DebugDraw_Precache()
     // Стандартный HL-спрайт луча, присутствует в любой валидной установке HLDS.
     g_beamSpriteIndex = PRECACHE_MODEL("sprites/laserbeam.spr");
     g_nextDrawTime = 0.0f;
+}
+
+void DrawEditor(edict_t* viewer,const Vec3& aim,const Vec3& selected)
+{
+    if (!g_beamSpriteIndex) return;
+    auto& module=GoldNavModule::Instance();
+    const auto& grid=module.Layer(NavLayer::Medium).Routing();
+    int remaining=32;
+    auto beam=[&](Vec3 a,Vec3 b,int r,int g,int blue,int width) {
+        if (remaining<=0) return;
+        --remaining;
+        DrawBeam(Vector(a.x,a.y,a.z+3),Vector(b.x,b.y,b.z+3),r,g,blue,width,viewer);
+    };
+    beam(selected,selected+Vec3(0,0,24),255,188,35,16);
+    beam(aim,aim+Vec3(0,0,16),255,255,255,10);
+    for (const auto& zone:module.Risks().forbidden)
+    {
+        if (Distance(aim,zone.center)>zone.radius+160 || remaining<22) continue;
+        Vec3 prev=zone.center+Vec3(zone.radius,0,0);
+        for (int k=1;k<=10;++k)
+        {
+            float theta=k*0.62831853f;
+            Vec3 p=zone.center+Vec3(std::cos(theta),std::sin(theta),0)*zone.radius;
+            beam(prev,p,255,40,40,9);
+            prev=p;
+        }
+    }
+    std::vector<uint32_t> nodes;
+    grid.FindNearbyNodes(aim,0,96,2,10,nodes);
+    for (auto id:nodes)
+    {
+        const auto& n=grid.Node(id);
+        beam(n.pos,n.pos+Vec3(0,0,6),60,220,(n.variantMask&2)?255:30,8);
+    }
+    for (auto id:nodes)
+    {
+        const auto& n=grid.Node(id);
+        for (int d=0;d<8;++d)
+            if (n.edgeMask[d] && n.edgeTarget[d]>id)
+                beam(n.pos,grid.Node(n.edgeTarget[d]).pos,40,200,120,3);
+    }
 }
 
 void DebugDraw_Tick()
@@ -94,7 +135,7 @@ void DebugDraw_Tick()
     }
 
     // Сетка основного слоя вокруг игрока: зелёным — обычные шаги, красным — спрыгивания.
-    const NavGrid& grid = module.Layer(NavLayer::Medium).grid;
+    const NavGrid& grid = module.Layer(NavLayer::Medium).Routing();
     const Vec3 origin(player->v.origin.x, player->v.origin.y, player->v.origin.z);
 
     int cx = 0;

@@ -31,6 +31,7 @@ struct GoldNavApi
 {
     decltype(&GoldNav_RetreatFrom) RetreatFrom = nullptr;
     decltype(&GoldNav_SeekCover) SeekCover = nullptr;
+    decltype(&GoldNav_Editor) Editor = nullptr;
     decltype(&GoldNav_JoinFormation) JoinFormation = nullptr;
     decltype(&GoldNav_PatrolStart) PatrolStart = nullptr;
     decltype(&GoldNav_PatrolPause) PatrolPause = nullptr;
@@ -143,6 +144,7 @@ bool BindApi()
     bool ok = true;
     ok = Resolve(api.RetreatFrom, "GoldNav_RetreatFrom") && ok;
     ok = Resolve(api.SeekCover, "GoldNav_SeekCover") && ok;
+    ok = Resolve(api.Editor,"GoldNav_Editor") && ok;
     ok = Resolve(api.JoinFormation, "GoldNav_JoinFormation") && ok;
     ok = Resolve(api.PatrolStart, "GoldNav_PatrolStart") && ok;
     ok = Resolve(api.PatrolPause, "GoldNav_PatrolPause") && ok;
@@ -590,7 +592,16 @@ cell AMX_NATIVE_CALL NativeJoinFormation(AMX* amx, cell* p)
     return g_api.JoinFormation(g_api.EdictByIndex(p[1]), g_api.EdictByIndex(p[2]), p[3], p[4], amx_ctof(p[5]), amx_ctof(p[6]), p[7]);
 }
 
+cell AMX_NATIVE_CALL NativeEditor(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_editor") || p[0] < 5 * int(sizeof(cell))) return 0;
+    Vector a=ReadVector(amx,p[3]), b=ReadVector(amx,p[4]);
+    auto* viewer=g_api.EdictByIndex(p[1]);
+    return viewer && g_api.Editor(viewer,p[2],&a,&b,amx_ctof(p[5]));
+}
+
 AMX_NATIVE_INFO g_NavmeshNatives[] = {
+    {"goldnav_editor",NativeEditor},
     {"goldnav_formation", NativeJoinFormation},
     {"goldnav_seek_cover", NativeSeekCover},
     {"goldnav_retreat", NativeRetreatFrom},

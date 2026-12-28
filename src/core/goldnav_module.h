@@ -19,6 +19,7 @@
 #include "navmesh/retreat.h"
 #include "navmesh/tactics.h"
 #include "navmesh/route_cache.h"
+#include "navmesh/editor.h"
 #include "navmesh/path_budget.h"
 #include "metamod/engine_collision_world.h"
 #include "metamod/obstacle_tracker.h"
@@ -29,6 +30,8 @@ namespace goldnav {
 struct NavLayerData
 {
     NavGrid grid;
+    std::unique_ptr<NavGrid> overlay;
+    const NavGrid& Routing() const { return overlay ? *overlay : grid; }
     NavMeshGenerator generator;
     bool started = false;     // генерация запускалась
     bool initialDone = false; // первичная заливка от спавнов завершена
@@ -86,6 +89,8 @@ public:
 
     void RequestRebuild();
     void ClearDiskCache();
+    bool EditMap(const Edit& change, edict_t* viewer = nullptr, bool refresh = false);
+    const RiskZones& Risks() const { return m_risks; }
     uint32_t MapChecksum() const { return m_bsp; }
 
     const NavLayerData& Layer(NavLayer layer) const { return m_layers[static_cast<size_t>(layer)]; }
@@ -227,6 +232,9 @@ private:
     std::vector<int> m_updateOrder;
     std::vector<FinishedEvent> m_finished;
     bool m_updating = false;
+    Editor m_editor;
+    bool m_editorInitialized = false;
+    std::string m_editFile;
     std::string m_cachePrefix;
     uint32_t m_bsp = 0;
     bool m_rebuilding = false;

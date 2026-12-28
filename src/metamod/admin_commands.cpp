@@ -30,6 +30,25 @@ void Print(const char* fmt, ...)
     SERVER_PRINT(line);
 }
 
+void Cmd_MapEdit()
+{
+    // Server console only. No paths or command strings come from players.
+    if (CMD_ARGC()!=9) { Print("usage: goldnav_edit op x y z x2 y2 z2 radius\n"); return; }
+    float values[8]{};
+    for (int i=0;i<8;++i)
+    {
+        char* end=nullptr;
+        auto* arg=CMD_ARGV(i+1);
+        values[i]=std::strtof(arg,&end);
+        if (end==arg || *end || !std::isfinite(values[i]) || std::fabs(values[i])>16384) return;
+    }
+    int op=int(values[0]);
+    if (op<1 || op>ResizeZone || values[0]!=op) return;
+    bool ok=GoldNavModule::Instance().EditMap({op,{values[1],values[2],values[3]},
+        {values[4],values[5],values[6]},values[7]});
+    Print("[GoldNav] edit %d %s\n",op,ok?"ok":"rejected");
+}
+
 void Cmd_ClearCache()
 {
     GoldNavModule::Instance().ClearDiskCache();
@@ -71,8 +90,8 @@ void Cmd_GoldNavStatus()
         }
 
         Print("  layer %s: %s, cell=%.0f, nodes=%u, columns=%u, expanded=%u, queued=%u%s\n",
-              kLayerNames[i], layer.initialDone ? "ready" : "GENERATING", layer.grid.CellSize(),
-              static_cast<unsigned>(layer.grid.NodeCount()), static_cast<unsigned>(layer.grid.ColumnCount()),
+              kLayerNames[i], layer.initialDone ? "ready" : "GENERATING", layer.Routing().CellSize(),
+              static_cast<unsigned>(layer.Routing().NodeCount()), static_cast<unsigned>(layer.Routing().ColumnCount()),
               static_cast<unsigned>(layer.generator.ExpandedNodes()),
               static_cast<unsigned>(layer.generator.PendingNodes()),
               layer.generator.HitNodeLimit() ? " [node limit reached]" : "");
@@ -163,7 +182,7 @@ void Cmd_GoldNavDump()
         return;
     }
 
-    const NavGrid& grid = layer.grid;
+    const NavGrid& grid = layer.Routing();
     const float cellSize = grid.CellSize();
     const uint32_t count = static_cast<uint32_t>(grid.NodeCount());
 
@@ -190,6 +209,7 @@ void Cmd_GoldNavDump()
 
 void RegisterAdminCommands()
 {
+    REG_SVR_COMMAND("goldnav_edit", Cmd_MapEdit);
     REG_SVR_COMMAND("goldnav_cache_clear", Cmd_ClearCache);
     REG_SVR_COMMAND("goldnav_cache_info", Cmd_GoldNavStatus);
     REG_SVR_COMMAND("goldnav_rebuild", Cmd_GoldNavRebuild);

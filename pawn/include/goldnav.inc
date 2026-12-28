@@ -169,6 +169,14 @@ forward goldnav_retreat_result(entity, bool:success);
 native bool:goldnav_seek_cover(entity, threat, Float:radius = 384.0, Float:timeout = 8.0, Float:speed = 200.0, flags = 0);
 forward goldnav_cover_result(entity, bool:success);
 
+// Trusted server code only. Check ADMIN_RCON on every command.
+enum {
+    GN_EDIT_DRAW, GN_EDIT_ADD, GN_EDIT_DELETE, GN_EDIT_MOVE, GN_EDIT_LINK, GN_EDIT_UNLINK,
+    GN_EDIT_BLOCK, GN_EDIT_UNBLOCK, GN_EDIT_UNDO, GN_EDIT_DISCARD, GN_EDIT_SAVE, GN_EDIT_LOAD,
+    GN_EDIT_DUCK, GN_EDIT_STAND, GN_EDIT_RESIZE
+}
+native bool:goldnav_editor(viewer, operation, const Float:a[3], const Float:b[3], Float:radius = 64.0);
+
 #define GOLDNAV_COLUMN 1
 #define GOLDNAV_LINE 2
 #define GOLDNAV_WEDGE 3

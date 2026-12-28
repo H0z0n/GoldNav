@@ -127,6 +127,8 @@ typedef void (*GoldNavEventCallback)(int entity, int event, int other, float val
 GOLDNAV_API void GoldNav_SetEventCallback(GoldNavEventCallback callback);
 GOLDNAV_API bool GoldNav_RetreatFrom(edict_t* ent, edict_t* threat, float distance, float speed, bool strict, int flags);
 GOLDNAV_API bool GoldNav_SeekCover(edict_t* ent, edict_t* target, float radius, float timeout, float speed, int flags);
+// Trusted server plugins only. Check admin rights before accepting client input.
+GOLDNAV_API bool GoldNav_Editor(edict_t* viewer, int operation, const Vector* a, const Vector* b, float radius);
 GOLDNAV_API bool GoldNav_JoinFormation(edict_t* ent, edict_t* leader, int shape, int role, float spacing, float speed, int flags);
 GOLDNAV_API bool GoldNav_PatrolStart(edict_t*, const Vector* points, const float* waits, int count, float speed, int mode, int flags);
 GOLDNAV_API bool GoldNav_PatrolPause(edict_t*, bool paused);
