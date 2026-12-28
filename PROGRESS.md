@@ -1,11 +1,11 @@
-﻿# GoldNav — журнал разработки
+# GoldNav — журнал разработки
 База main = origin/main = v1.3.0-dev. Ветка release/1.4. AGENTS.md не найден.
 Критерии каждого выпуска: совместимый C++/AMXX/Pawn API, примеры, документация RU/EN, полные тесты Windows x86 и legacy Linux i386, проверка ABI, Pawn и изолированный HLDS, dist и два проверенных ZIP, merge main, push, один prerelease с проверкой SHA и тега. Видео только окна тестового клиента при возможности.
 ## План
-- [ ] 4.1 Зоны риска, запрет, срок действия, изменение в движении (в работе)
-- [ ] 4.2 Двери, платформы и разрушаемые препятствия
-- [ ] 4.3 Автоприседание и корпус
-- [ ] 4.4 Ускорение, торможение и поворот
+- [x] 4.1 Зоны риска, запрет, срок действия, изменение в движении
+- [x] 4.2 Двери, платформы и разрушаемые препятствия
+- [x] 4.3 Автоприседание и корпус
+- [x] 4.4 Ускорение, торможение и поворот
 - [ ] 5.1 Патруль
 - [ ] 5.2 Отступление
 - [ ] 6.1 Укрытия
@@ -33,3 +33,4 @@ python build/package14.py обновил dist и сверил ZIP CRC и сод�
 - Windows Release cmake --preset windows-llvm-mingw-i686 -DCMAKE_BUILD_TYPE=Release, cmake --build --preset windows-llvm-mingw-i686, ctest --test-dir build/windows-llvm-mingw-i686 10/10. Linux Release goldnav-build 10/10. Pawn 5/5, AMXX 1.9.
 - cs_assault, изолированный HLDS, build/brushqa.sma. Угол двери 0/90/0, solid стекла 4/0. Вызов Use и velocity не сдвинули созданную платформу, поэтому тест перемещал func_plat через SetOrigin 166→246. Граф готов на контрольных замерах. Проверка состояния объектов, не поездки. Все тестовые процессы остановлены.
 - README.md, README.ru.md, dist. Команда gn_lab, goldnav_set_risk/remove_risk, goldnav_set_auto_crouch, goldnav_crouch_changed, goldnav_set_acceleration. Ограничения в docs/public_api.md. Далее проверить main, fast-forward и публикация v1.4.0-dev, затем 5.1.
+1.4 опубликован https://github.com/H0z0n/GoldNav/releases/tag/v1.4.0-dev = main = origin/main. Проверены оба digest GitHub и содержимое архивов против git show. Не публиковать повторно. Ветка release/1.5 от , следующая задача 5.1 патруль.
