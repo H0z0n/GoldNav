@@ -44,3 +44,4 @@ Windows 10/10, Pawn 6/6, HLDS PID 17560 остановлен. build/GoldNav-1.5.
 6.1 CTest Windows 10/10, Test_Cover проверяет низкие/высокие ящики, недоступный путь и удаление. Далее общий HLDS.
 Запуск pawn/examples/goldnav_tactics.sma, gn_tactics на de_dust2. PID build/lab16.pid.
 После правки Windows 10/10 и Pawn 7/7. Пересобираю Linux -j 1.
+1.6 опубликован https://github.com/H0z0n/GoldNav/releases/tag/v1.6.0-dev тег = main, подтверждены оба digest. От этой базы release/1.7. Далее 7.1 сравнение и кэш маршрутов, 7.2 диск, 7.3 бюджет, 7.4 нагрузка.
