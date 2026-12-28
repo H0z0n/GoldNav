@@ -14,7 +14,7 @@
 - [x] 7.2 Дисковый кэш карты
 - [x] 7.3 Бюджет и приоритеты
 - [x] 7.4 Сравнительный HLDS стресс-тест 100/200
-- [ ] 8.1 Административный редактор и демонстрация
+- [x] 8.1 Административный редактор и демонстрация
 ## Ход работы
 Все пять выпусков ожидают проверки и публикации. git ls-remote origin подтвердил базу. Подмодули доступны, найдены LLVM-MinGW, Ninja, Pawn, HLDS и WSL Ubuntu с Docker goldnav-build (wsl -u root). Далее базовая сборка cmake --preset windows-llvm-mingw-i686 и интеграция зон в планировщик.
  + изменения src/navmesh, core, amxx, include, pawn/include и tests/test_path_planner.cpp. Добавлены сферы риска, A*, сглаживание, проверка шага и API. Запускаю cmake --build --preset windows-llvm-mingw-i686, затем ctest --test-dir build/windows-llvm-mingw-i686.
@@ -68,3 +68,11 @@ Test_MapEdits прошёл, CTest Windows 10/10. Далее подключить
 Windows 10/10, Pawn 9/9. gn_edit ADMIN_RCON, один редактор, лучи MSG_ONE_UNRELIABLE. Проверка goldnav_edit и маршрутов на loopback, PID build/lab18.pid.
 Локальная QA build/editor18-qa.log: обычный путь 80, с зоной 103, после загрузки 103; unlink/link, отказ дальней связи, delete/add, undo/discard. Далее клиент build/client18, PID build/client18.pid, HLDS build/lab18.pid, временный стенд editorqa только для loopback и вне dist.
 Редактор проверен в реальном клиенте на 127.0.0.1:27914. Вторая загрузка HLDS автоматически применила путь 103. До выдачи ADMIN_RCON команда не изменила слой. После выдачи сработали select/block/resize/undo/save/unblock/load. Видео build/GoldNav-1.8.0-dev-editor.mp4 (окно hl.exe PrintWindow только клиентская область 800×600 15 FPS 19 с, 285 кадров проверены). PID 16716 и 23440 остановлены. build/GoldNav-1.8.0-dev-HLDS.log. Запускаю Linux Docker -j 1 build/linux18.log.
+
+## Итоги 1.8.0-dev
+
+Редактор и команды описаны в [инструкции](docs/editor.md). В goldnav.inc добавлены русские комментарии и параметры всех 37 нативов и 15 форвардов. Сигнатуры сохранены. GoldNav_GetVersion возвращает 10800. Оба набора CTest прошли 10/10, Pawn 9/9. Проверены ELF32 i386, GLIBC до 2.17 и экспорты. Финальный запуск Windows HLDS на de_dust2 загрузил 30137 узлов, пять записей правок и плагин 1.8.0-dev.
+
+В build сохранены два архива GoldNav-1.8.0-dev-{windows,linux}.zip, по 21 файлу. [Предрелиз 1.8](https://github.com/H0z0n/GoldNav/releases/tag/v1.8.0-dev).
+
+Дополнительные локальные записи GoldNav-1.4-demo.mp4, GoldNav-1.5-demo.mp4, GoldNav-1.6-demo.mp4 и GoldNav-1.7-demo.mp4 показывают возможности версий на общей сборке 1.7 с адаптированными сценами на cs_assault. Для первого эпизода сокращено время блокировки после застревания в первом прогоне. Результат повторного прохода — ARRIVED. Сравнительные замеры производительности относятся к отдельным прогонам de_dust2.

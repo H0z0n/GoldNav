@@ -2252,7 +2252,7 @@ bool GoldNav_IsHullReady(int hullType)
 int GoldNav_GetVersion(void)
 {
     constexpr int kMajor = 1;
-    constexpr int kMinor = 3;
+    constexpr int kMinor = 8;
     constexpr int kPatch = 0;
     return kMajor * 10000 + kMinor * 100 + kPatch;
 }

@@ -10,7 +10,15 @@ its way.
 The navigation grid is built automatically when a map starts (a fraction of a second to a
 couple of seconds). No waypoint files to prepare.
 
-Version: **1.7.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+Version: **1.8.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+
+## What's new in 1.8
+
+GoldNav 1.8.0-dev adds an in-game navigation editor for administrators. Edit nodes, links between neighboring cells, crouch-only passages and exclusion zones. Changes affect routing and can be saved per map. Undo individual edits or discard changes since the last save.
+
+Update both modules and goldnav.inc. Enable FakeMeta and goldnav_editor.amxx, grant ADMIN_RCON to the editor and run `gn_edit on` in the game console. All 37 Pawn natives and 15 forwards now have Russian documentation. The C++ version query now reports 1.8.0.
+
+[Editor commands](docs/editor.md)
 
 ## What's new in 1.7
 
@@ -41,7 +49,7 @@ Enable [goldnav_lab.amxx](dist/common/addons/amxmodx/plugins/goldnav_lab.amxx) o
 
 Update both the Metamod and AMXX modules along with `goldnav.inc`. All 10 automated tests passed on Windows and Linux. All five scenes were tested on a local Windows HLDS server.
 
-[Download for Windows and Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.7.0-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
+[Download for Windows and Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.8.0-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
 
 ## What's new in 1.2
 
