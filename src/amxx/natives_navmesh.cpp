@@ -43,6 +43,7 @@ struct GoldNavApi
     void (*StopFollowing)(edict_t*) = nullptr;
     int (*GetEntityState)(edict_t*) = nullptr;
     void (*SetRunSequence)(edict_t*, int) = nullptr;
+    int (*SetRisk)(int, const Vector*, float, float, bool, float) = nullptr;
     void (*SetEntityJumpLength)(edict_t*, float) = nullptr;
     void (*SetEntityJumpHeight)(edict_t*, float) = nullptr;
     void (*SetEntityMaxDrop)(edict_t*, float) = nullptr;
@@ -142,6 +143,7 @@ bool BindApi()
     ok = Resolve(api.StopFollowing, "GoldNav_StopFollowing") && ok;
     ok = Resolve(api.GetEntityState, "GoldNav_GetEntityState") && ok;
     ok = Resolve(api.SetRunSequence, "GoldNav_SetRunSequence") && ok;
+    ok = Resolve(api.SetRisk, "GoldNav_SetRisk") && ok;
     ok = Resolve(api.SetEntityJumpLength, "GoldNav_SetEntityJumpLength") && ok;
     ok = Resolve(api.SetEntityJumpHeight, "GoldNav_SetEntityJumpHeight") && ok;
     ok = Resolve(api.SetEntityMaxDrop, "GoldNav_SetEntityMaxDrop") && ok;
@@ -504,7 +506,22 @@ cell AMX_NATIVE_CALL Stats(AMX* amx, cell* p)
     return 1;
 }
 
+cell AMX_NATIVE_CALL SetRisk(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx, "goldnav_set_risk") || p[0] < 6 * int(sizeof(cell))) return 0;
+    const Vector center = ReadVector(amx, p[2]);
+    return g_api.SetRisk(p[1], &center, amx_ctof(p[3]), amx_ctof(p[4]), p[5] != 0, amx_ctof(p[6]));
+}
+
+cell AMX_NATIVE_CALL RemoveRisk(AMX* amx, cell* p)
+{
+    return RequireApi(amx, "goldnav_remove_risk") && p[0] >= int(sizeof(cell)) &&
+           g_api.SetRisk(p[1], nullptr, 0, 0, false, 0);
+}
+
 AMX_NATIVE_INFO g_NavmeshNatives[] = {
+    {"goldnav_set_risk", SetRisk},
+    {"goldnav_remove_risk", RemoveRisk},
     { "goldnav_set_avoidance", CrowdOption<0> },
     { "goldnav_set_personal_space", CrowdOption<1> },
     { "goldnav_set_avoidance_priority", CrowdOption<2> },

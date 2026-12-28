@@ -37,6 +37,22 @@ public:
 
     void GetNeighbors(uint32_t id, NeighborList& out) const override
     {
+        Collect(id, out);
+        if (!cfg_.risks) return;
+        int kept = 0;
+        for (int i = 0; i < out.count; ++i)
+        {
+            Neighbor edge = out.items[i];
+            float cost = cfg_.risks->Cost(NodePosition(id), NodePosition(edge.nodeId));
+            if (cost < 0) continue;
+            edge.cost += cost;
+            out.items[kept++] = edge;
+        }
+        out.count = kept;
+    }
+
+    void Collect(uint32_t id, NeighborList& out) const
+    {
         NavGraphView::GetNeighbors(id, out);
         auto range = ladders_.equal_range(id);
         for (auto it = range.first; it != range.second; ++it)
@@ -141,6 +157,10 @@ uint32_t NavPathPlanner::FindStartNode(const NavGrid& grid, const ICollisionWorl
     }
 
     grid.FindNearbyNodes(floor, variant, config.startSearchRadius, 2.0f, kStartCandidates, m_candidates);
+    if (config.risks)
+        m_candidates.erase(std::remove_if(m_candidates.begin(), m_candidates.end(), [&](uint32_t id) {
+            return config.risks->Cost(fromFeet, grid.Node(id).pos) < 0;
+        }), m_candidates.end());
     if (m_candidates.empty())
     {
         return kInvalidNodeId;
@@ -175,6 +195,8 @@ PlanResult NavPathPlanner::Plan(const NavGrid& grid, const ICollisionWorld* worl
                                 const Vec3& to, HullIndex hull, const PlanConfig& config)
 {
     PlanResult result;
+    if (config.risks && (config.risks->Cost(fromFeet, fromFeet) < 0 ||
+                         config.risks->Cost(to, to) < 0)) return result;
 
     if (grid.NodeCount() == 0 || LayerOfHull(hull) != grid.Layer())
     {
@@ -225,6 +247,8 @@ PlanResult NavPathPlanner::Plan(const NavGrid& grid, const ICollisionWorld* worl
     const DirectPathPredicate canGoDirect = [&](size_t from, size_t toIndex) {
         for (size_t i = from + 1; i <= toIndex; ++i)
             if (actions[i] != Traversal::Walk) return false;
+        if (config.risks && config.risks->Cost(grid.Node(nodes[from]).pos, grid.Node(nodes[toIndex]).pos) != 0)
+            return false;
         uint8_t rawMin = kMaxWallDist;
         uint8_t rawFlags = grid.Node(nodes[toIndex]).flags;
         for (size_t i = from + 1; i < toIndex; ++i)
@@ -248,7 +272,8 @@ PlanResult NavPathPlanner::Plan(const NavGrid& grid, const ICollisionWorld* worl
         // Стартовый узел пропускаем: entity уже рядом с ним, и возврат к центру
         // клетки выглядел бы как рывок назад. Оставляем его, только если он вплотную
         // к стене — тогда срезать мимо него рискованно.
-        if (i == 0 && kept.size() > 1 && actions[1] == Traversal::Walk && grid.Node(nodes[0]).wallDist[variant] >= 1)
+        if (i == 0 && kept.size() > 1 &&
+            (!config.risks || config.risks->Cost(fromFeet, grid.Node(nodes[kept[1]]).pos) == 0) && actions[1] == Traversal::Walk && grid.Node(nodes[0]).wallDist[variant] >= 1)
         {
             continue;
         }
@@ -274,9 +299,10 @@ PlanResult NavPathPlanner::Plan(const NavGrid& grid, const ICollisionWorld* worl
         if (Distance2D(goal.pos, to) <= grid.CellSize() * 1.5f)
         {
             const ProbeResult probe = ProbeMove(*world, goal.pos, to.x, to.y, hull, config.probe);
-            if (probe.kind == ProbeKind::Walk && Distance2D(probe.feet, goal.pos) > 1.0f)
+            if ((!config.risks || config.risks->Cost(goal.pos, probe.feet) >= 0) && probe.kind == ProbeKind::Walk && Distance2D(probe.feet, goal.pos) > 1.0f)
             {
-                if (result.points.size() == 1 && result.startNode == result.goalNode)
+                if (result.points.size() == 1 && result.startNode == result.goalNode &&
+                    (!config.risks || config.risks->Cost(fromFeet, probe.feet) == 0))
                 {
                     result.points.clear(); // мы уже в клетке цели — идём сразу в точку
                 }

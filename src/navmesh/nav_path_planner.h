@@ -9,6 +9,7 @@
 // Engine-agnostic: геометрию видит только через ICollisionWorld (может быть nullptr —
 // тогда шаги 1 и 5 упрощаются до "ближайший узел").
 #pragma once
+#include "risk_zones.h"
 
 #include <vector>
 #include "traversal.h"
@@ -31,6 +32,7 @@ enum class PlanStatus
 
 struct PlanConfig
 {
+    const RiskZones* risks = nullptr;
     float startSearchRadius = 72.0f;
     float goalSearchRadius = 1024.0f;
     ProbeConfig probe;

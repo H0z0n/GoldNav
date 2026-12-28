@@ -91,6 +91,9 @@ GOLDNAV_API void GoldNav_StopFollowing(edict_t* entity);
 GOLDNAV_API void GoldNav_SetEntityJumpHeight(edict_t* entity, float height);
 
 // Горизонтальная дальность прыжка через провал (0..512, по умолчанию 0).
+// id 0 creates, null center removes. Returns positive handle or zero on failure.
+GOLDNAV_API int GoldNav_SetRisk(int id, const Vector* center, float radius, float penalty, bool blocked, float ttl);
+
 GOLDNAV_API void GoldNav_SetEntityJumpLength(edict_t* entity, float length);
 
 // Для текущего запроса движения. Вызывать после успешного MoveEntityTo.

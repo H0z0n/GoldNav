@@ -57,6 +57,7 @@ public:
     void GetStats(int*, float*) const;
     void SetMoveCallback(GoldNavMoveCallback callback) { m_callback = callback; }
 
+    int SetRisk(int id, const Vector* center, float radius, float penalty, bool blocked, float ttl);
     void SetEntityJumpLength(edict_t* ent, float length);
     void SetRunSequence(edict_t* ent, int sequence);
     void SetEntityJumpHeight(edict_t* ent, float height);
@@ -181,6 +182,7 @@ private:
     ObstacleWorld m_navWorld{ m_world, m_obstacles }; // то, что видит навмеш: карта + коробки
     ObstacleTracker m_tracker;
     std::vector<DirtyBox> m_dirty;
+    RiskZones m_risks;
     bool m_navChanged = false;
     std::unordered_map<int, EntityParams> m_params;   // ключ — ENTINDEX
     NavPathPlanner m_planner;

@@ -248,8 +248,47 @@ static void Test_LadderBothWays()
     GN_CHECK(down.arrived && Distance(down.finalFeet,low) < 3);
 }
 
+static void Test_RiskZones()
+{
+    BoxWorld world;
+    AddRoom(world, 256);
+    NavGrid grid;
+    BuildNav(world, grid, HullIndex::Standing, {Vec3(0,0,10)});
+    NavPathPlanner planner;
+    PlanConfig config;
+    RiskZones zones;
+    config.risks = &zones;
+    Vec3 a(-180,0,0), b(180,0,0);
+    auto plan = [&]() { return planner.Plan(grid, &world, a, b, HullIndex::Standing, config); };
+    int id = zones.Set(0, {}, 65, 500, false, 0, 0);
+    GN_CHECK(id > 0);
+    auto safe = plan();
+    GN_CHECK(safe.status == PlanStatus::Found);
+    for (auto p : safe.points)
+    {
+        GN_CHECK(zones.Cost(a, p) == 0);
+        a = p;
+    }
+    a = Vec3(-120,0,0);
+    GN_CHECK(zones.Set(id, {}, 1, 0, true, 0, 0) == id);
+    GN_CHECK(zones.Cost(a,b) < 0);
+    GN_CHECK(zones.Set(id, {}, 250, 0, true, 2, 1) == id);
+    GN_CHECK(plan().status != PlanStatus::Found);
+    GN_CHECK(!zones.Expire(2) && zones.Expire(3));
+    GN_CHECK(plan().status == PlanStatus::Found);
+    GN_CHECK(!zones.Remove(id));
+    int wall = zones.Set(0, Vec3(), 245, 0, true, 0, 0);
+    GN_CHECK(planner.Plan(grid, &world, Vec3(-200,-170,0), Vec3(200,170,0),
+                          HullIndex::Standing, config).status != PlanStatus::Found);
+    GN_CHECK(zones.Remove(wall));
+    int next = zones.Set(0, {}, 30, 0, true, 0, 3);
+    GN_CHECK(next != id && zones.Remove(next) && zones.Cost(a,b) == 0);
+    GN_CHECK(!zones.Set(0, {}, -1, 0, true, 0, 0));
+}
+
 static void RunAllTests()
 {
+    GN_RUN(Test_RiskZones);
     GN_RUN(Test_GapOrDetour);
     GN_RUN(Test_LadderBothWays);
     GN_RUN(Test_OpenRoom_StraightLine);

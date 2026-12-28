@@ -17,3 +17,5 @@
 - [ ] 8.1 Административный редактор и демонстрация
 ## Ход работы
 Все пять выпусков ожидают проверки и публикации. git ls-remote origin подтвердил базу. Подмодули доступны, найдены LLVM-MinGW, Ninja, Pawn, HLDS и WSL Ubuntu с Docker goldnav-build (wsl -u root). Далее базовая сборка cmake --preset windows-llvm-mingw-i686 и интеграция зон в планировщик.
+ + изменения src/navmesh, core, amxx, include, pawn/include и tests/test_path_planner.cpp. Добавлены сферы риска, A*, сглаживание, проверка шага и API. Запускаю cmake --build --preset windows-llvm-mingw-i686, затем ctest --test-dir build/windows-llvm-mingw-i686.
+4.1 Windows Release DLL и 10/10 CTest успешно, включая обход, запрет без обхода, замену, истечение, удаление. API в docs/public_api.md. Проверка в движении на HLDS и Linux впереди. Далее 4.2 локальная инвалидация и ожидание.

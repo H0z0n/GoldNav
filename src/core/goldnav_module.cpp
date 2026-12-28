@@ -179,6 +179,7 @@ void GoldNavModule::OnServerActivate()
 
     m_obstacles.Clear();
     m_params.clear();
+    m_risks.Clear();
     m_navChanged = false;
     m_tracker.Reset();
     if (ConfigDynamicEnabled())
@@ -205,6 +206,7 @@ void GoldNavModule::OnServerDeactivate()
     m_active = false;
     m_obstacles.Clear();
     m_params.clear();
+    m_risks.Clear();
     m_tracker.Reset();
     m_agents.clear();
     m_finished.clear();
@@ -330,6 +332,15 @@ float GoldNavModule::JumpHeightOf(const edict_t* ent) const
     }
     // Выше, чем построены рёбра-прыжки, прыгать всё равно некуда.
     return std::min(params->jumpHeight, ConfigMaxJump());
+}
+
+int GoldNavModule::SetRisk(int id, const Vector* center, float radius, float penalty, bool blocked, float ttl)
+{
+    if (!gpGlobals) return 0;
+    int result = center ? m_risks.Set(id, FromEngine(*center), radius, penalty, blocked, ttl, gpGlobals->time)
+                        : (m_risks.Remove(id) ? id : 0);
+    if (result) m_navChanged = true;
+    return result;
 }
 
 void GoldNavModule::SetEntityJumpLength(edict_t* ent, float length)
@@ -729,6 +740,7 @@ void GoldNavModule::SetEntityMaxDrop(edict_t* ent, float height)
 PlanConfig GoldNavModule::MakePlanConfig(int flags, const edict_t* ent) const
 {
     PlanConfig config;
+    config.risks = &m_risks;
     config.probe.stepHeight = ConfigStepSize();
     config.probe.maxDrop = ConfigMaxDrop();
     config.cost.allowDrops = (flags & GOLDNAV_MOVE_NO_DROP) == 0;
@@ -1181,6 +1193,17 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
         ? agent.pursuitSpeed : agent.speed;
     const FollowStep step = m_follower.Update(agent.follow, tracer, agent.mover, feet, speed, frameTime);
 
+    if (m_risks.Cost(feet, step.feet) < 0)
+    {
+        agent.velocity = Vec3();
+        agent.mover = MoverState();
+        agent.follow.Reset();
+        if (++agent.replans > kMaxReplans)
+            FinishAgent(entIndex, ent, agent, GOLDNAV_STATE_FAILED);
+        else
+            agent.state = GOLDNAV_STATE_PENDING;
+        return;
+    }
     if (step.result != FollowResult::NoPath)
     {
         ApplyFollowStep(ent, hull, step, agent.mover, (agent.flags & GOLDNAV_MOVE_NO_TURN) == 0, frameTime);
@@ -1314,6 +1337,7 @@ void GoldNavModule::OnStartFrame(float frameTime)
     }
 
     const double tick = PlatformNowMs();
+    if (gpGlobals && m_risks.Expire(gpGlobals->time)) m_navChanged = true;
     UpdateDynamicObjects();
     TickGeneration();
 
@@ -1487,6 +1511,11 @@ bool GoldNav_SetAnimation(edict_t* e, int slot, int seq, const char* name, float
 bool GoldNav_GetMotion(edict_t* e, Vector* v, Vector* p, float* left, int* bits)
 { return GoldNavModule::Instance().GetMotion(e,v,p,left,bits); }
 void GoldNav_GetStats(int* counts, float* avg) { GoldNavModule::Instance().GetStats(counts,avg); }
+
+int GoldNav_SetRisk(int id, const Vector* center, float radius, float penalty, bool blocked, float ttl)
+{
+    return GoldNavModule::Instance().SetRisk(id, center, radius, penalty, blocked, ttl);
+}
 
 void GoldNav_SetEntityJumpLength(edict_t* entity, float length)
 {

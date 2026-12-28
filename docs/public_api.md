@@ -128,3 +128,8 @@ GoldNav использует фактический bbox entity для прив�
 Наведитесь на свободный пол, выполните `gn_spawn`, затем укажите цель прицелом и
 выполните `gn_go`. Команда `gn_remove` удаляет тестовую entity. Серверная
 переменная `gn_jump_length` задаёт дальность для следующего маршрута.
+
+### Risk zones / Зоны риска (1.4)
+Pawn `goldnav_set_risk(id, center, radius, penalty, blocked = false, lifetime = 0.0)` returns a positive handle or 0 on error. Pass 0 to create or a live handle to replace. `goldnav_remove_risk(id)` returns success. C++ `GoldNav_SetRisk` takes the same arguments and removes on a null center. Up to 128 spheres per map. Center and radius use world units at foot level. Penalties (0–1000000) add per intersecting graph edge. Blocked spheres reject entry, including a start or goal inside. Lifetime is in seconds (0 until map change or removal, maximum 86400). Changes request replanning. Actual movement checks each swept foot segment.
+
+Передайте 0 для создания сферы или её номер для изменения. Результат 0 означает ошибку. Удаление через `goldnav_remove_risk`, в C++ через нулевой указатель центра. На карте до 128 сфер. Радиус и центр задаются в игровых единицах на уровне ног. Штрафы от 0 до 1000000 суммируются за каждое пересечённое ребро. Запрет исключает также старт и цель внутри сферы. Срок до 86400 секунд, 0 до удаления или смены карты. Изменения вызывают перепланирование. Модуль проверяет отрезок движения ног на каждом шаге.

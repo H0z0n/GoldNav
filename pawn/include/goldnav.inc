@@ -78,6 +78,10 @@
  * @return          true, если запрос принят (итог придёт в goldnav_move_finished);
  *                  false — entity невалидна или это игрок.
  */
+// Use id 0 to create a sphere. Lifetime in seconds, 0 until removal or map change.
+native goldnav_set_risk(id, const Float:center[3], Float:radius, Float:penalty, bool:blocked = false, Float:lifetime = 0.0);
+native bool:goldnav_remove_risk(id);
+
 native bool:goldnav_move_to(entity, const Float:goal[3], Float:speed = 200.0, hull = GOLDNAV_HULL_AUTO, flags = 0, run_sequence = -1);
 
 /**
