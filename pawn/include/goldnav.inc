@@ -649,3 +649,88 @@ native bool:goldnav_swim_to(entity, const Float:goal[3], Float:speed=100.0);
  * @return true при сохранении режима. Множитель rate=1.0 даёт один цикл на длину шага модели.
  */
 native bool:goldnav_sync_gait(entity, bool:enabled=true);
+
+/**
+ * Активирует func_door или func_door_rotating. Разовый вызов.
+ * @param entity Индекс NPC.
+ * @param door Индекс объекта на карте.
+ * @param reach Дистанция до поверхности в юнитах (1..192), нужна прямая видимость.
+ * @return true при отправке действия, состояние объекта проверяйте отдельно.
+ */
+native bool:goldnav_open_door(entity, door, Float:reach=80.0);
+
+/**
+ * Нажимает func_button или func_rot_button. Разовый вызов.
+ * @param entity Индекс NPC.
+ * @param button Индекс объекта на карте.
+ * @param reach Дистанция до поверхности в юнитах (1..192), нужна прямая видимость.
+ * @return true при отправке действия, состояние объекта проверяйте отдельно.
+ */
+native bool:goldnav_press_button(entity, button, Float:reach=80.0);
+
+/**
+ * Запрашивает атаку func_breakable через goldnav_break_requested без нанесения урона. Разовый вызов.
+ * @param entity Индекс NPC.
+ * @param obstacle Индекс объекта на карте.
+ * @param reach Дистанция до поверхности в юнитах (1..192), нужна прямая видимость.
+ * @return true при отправке действия, состояние объекта проверяйте отдельно.
+ */
+native bool:goldnav_break_obstacle(entity, obstacle, Float:reach=80.0);
+
+/**
+ * Вызывает платформу у шахты, ждёт, заходит, едет и выходит к цели.
+ * @param entity NPC рядом с краем платформы.
+ * @param lift Индекс вертикального func_plat, func_platrot или func_train.
+ * @param exitPoint Координаты пола на выходе.
+ * @param timeout Секунды до отказа (0..120, больше нуля).
+ * @param speed Скорость подхода и выхода (1..600 юнитов/с).
+ * @return true при старте. Отмена через goldnav_stop_following.
+ */
+native bool:goldnav_ride_lift(entity, lift, const Float:exitPoint[3], Float:timeout=15.0, Float:speed=140.0);
+
+/**
+ * Ведёт через указанный trigger_teleport. Нужны FL_MONSTER у NPC и разрешение для монстров на карте.
+ * @param entity Индекс NPC.
+ * @param trigger Индекс работающего телепорта с target.
+ * @param goal Конечные координаты пола после телепорта.
+ * @param speed Скорость в юнитах/с (1..600).
+ * @param timeout Секунды на вход и телепортацию (до 120).
+ * @return true при запуске. Отмена через goldnav_stop_following.
+ */
+native bool:goldnav_via_teleport(entity, trigger, const Float:goal[3], Float:speed=180.0, Float:timeout=15.0);
+
+/**
+ * Строит разовый маршрут через ручное соединение двух участков.
+ * @param entity Индекс NPC.
+ * @param entry Точка входа у ног.
+ * @param destination Ожидаемая точка выхода у ног.
+ * @param goal Конечная точка на полу.
+ * @param action Положительный код для goldnav_link_started.
+ * @param speed Скорость в юнитах/с (1..600).
+ * @param timeout Секунды на подход и действие (до 120).
+ * @return true при старте. Отмена через goldnav_stop_following.
+ */
+native bool:goldnav_via_link(entity, const Float:entry[3], const Float:destination[3], const Float:goal[3], action, Float:speed=180.0, Float:timeout=15.0);
+
+/**
+ * NPC дошёл до начала ручного перехода. Переместите его к destination
+ * своим действием. Модуль продолжит путь в радиусе 32 юнитов от выхода.
+ * @param entity Индекс NPC.
+ * @param action Код из goldnav_via_link. Для отмены вызовите goldnav_stop_following.
+ */
+forward goldnav_link_started(entity, action);
+
+/**
+ * Синхронный запрос атаки. Проверку урона и сам удар выполняет ваш плагин.
+ * @param entity Индекс NPC.
+ * @param obstacle Видимый func_breakable в радиусе атаки.
+ */
+forward goldnav_break_requested(entity, obstacle);
+
+/**
+ * При блокировке пути дверью отправляет Use вместо обычного касания.
+ * @param entity Индекс NPC. GOLDNAV_MOVE_NO_TOUCH запрещает активацию.
+ * @param enabled false отключает автоматический Use.
+ * @return true при сохранении режима.
+ */
+native bool:goldnav_auto_doors(entity, bool:enabled=true);

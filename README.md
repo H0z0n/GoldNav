@@ -10,7 +10,13 @@ its way.
 The navigation grid is built automatically when a map starts (a fraction of a second to a
 couple of seconds). No waypoint files to prepare.
 
-Version: **1.9.1-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+Version: **2.0.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+
+## 2.0.0-dev
+
+Explicit map actions for nearby doors, buttons, breakables and lifts. Route via a selected teleport or scripted link. Pawn owns damage and custom transport. Use goldnav_stop_following to cancel pending travel.
+
+[GitHub](https://github.com/H0z0n/GoldNav/releases/tag/v2.0.0-dev)
 
 ## 1.9.1-dev
 

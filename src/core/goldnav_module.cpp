@@ -693,6 +693,7 @@ bool GoldNavModule::SetAcceleration(edict_t* ent, float accel, float brake)
 }
 
 #include "motion.inl"
+#include "map_actions.inl"
 
 bool GoldNavModule::SetAutoCrouch(edict_t* ent, bool enabled)
 {
@@ -1447,6 +1448,16 @@ void GoldNavModule::CollectActivePaths(std::vector<std::vector<Vec3>>& outPaths)
 
 void GoldNavModule::FinishAgent(int entIndex, edict_t* ent, Agent& agent, int state)
 {
+    if (agent.crossing.kind && state == GOLDNAV_STATE_ARRIVED && ent)
+    {
+        agent.crossing.phase=1;
+        agent.state=GOLDNAV_STATE_MOVING;
+        agent.follow.Reset();
+        HaltEntity(ent);
+        agent.Animate(ent,false);
+        return;
+    }
+    agent.crossing=Crossing();
     if (ent) UpdatePosture(ent, &agent, false);
     if (ent) agent.Animate(ent, false);
     agent.state = state;
@@ -1738,6 +1749,7 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
     EntityHullInfo hull = ComputeEntityHull(ent);
     const Vec3 feet = FromEngine(ent->v.origin) + hull.feetOffset;
 
+    if (agent.crossing.kind && Cross(ent,agent,frameTime)) return;
     if (agent.special) return SpecialStep(ent,agent,frameTime);
     auto& t = agent.tactic;
     if (t.target && !agent.airborne && agent.follow.Action(agent.follow.currentIndex) == Traversal::Walk)
@@ -1960,7 +1972,11 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
             agent.state = GOLDNAV_STATE_PENDING;
             agent.passageRetry = gpGlobals->time + 0.35f;
             agent.passageDeadline = gpGlobals->time + 3;
-            if (!(agent.flags & GOLDNAV_MOVE_NO_TOUCH)) EmulateTouch(ent, obstacle);
+            if (!(agent.flags & GOLDNAV_MOVE_NO_TOUCH))
+            {
+                if (limits && limits->autoDoors && OpenDoor(ent,brush,80)) return;
+                EmulateTouch(ent, obstacle);
+            }
             return;
         }
     }
@@ -2367,3 +2383,24 @@ bool GoldNav_SwimTo(edict_t* entity, const Vector* goal, float speed)
 
 bool GoldNav_SyncGait(edict_t* entity, bool enabled)
 { return GoldNavModule::Instance().SyncGait(entity, enabled); }
+
+bool GoldNav_OpenDoor(edict_t* entity, edict_t* door, float reach)
+{ return GoldNavModule::Instance().OpenDoor(entity, door, reach); }
+
+bool GoldNav_PressButton(edict_t* entity, edict_t* button, float reach)
+{ return GoldNavModule::Instance().PressButton(entity, button, reach); }
+
+bool GoldNav_BreakObstacle(edict_t* entity, edict_t* obstacle, float reach)
+{ return GoldNavModule::Instance().BreakObstacle(entity, obstacle, reach); }
+
+bool GoldNav_RideLift(edict_t* entity, edict_t* lift, const Vector* exitPoint, float timeout, float speed)
+{ return GoldNavModule::Instance().RideLift(entity, lift, exitPoint, timeout, speed); }
+
+bool GoldNav_ViaTeleport(edict_t* entity, edict_t* trigger, const Vector* goal, float speed, float timeout)
+{ return GoldNavModule::Instance().ViaTeleport(entity, trigger, goal, speed, timeout); }
+
+bool GoldNav_ViaLink(edict_t* entity, const Vector* entry, const Vector* destination, const Vector* goal, int action, float speed, float timeout)
+{ return GoldNavModule::Instance().ViaLink(entity, entry, destination, goal, action, speed, timeout); }
+
+bool GoldNav_AutoDoors(edict_t* entity, bool enabled)
+{ return GoldNavModule::Instance().AutoDoors(entity, enabled); }

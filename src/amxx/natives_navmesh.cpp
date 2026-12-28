@@ -35,6 +35,13 @@ struct GoldNavApi
     decltype(&GoldNav_Vault) Vault = nullptr;
     decltype(&GoldNav_SwimTo) SwimTo = nullptr;
     decltype(&GoldNav_SyncGait) SyncGait = nullptr;
+    decltype(&GoldNav_OpenDoor) OpenDoor = nullptr;
+    decltype(&GoldNav_PressButton) PressButton = nullptr;
+    decltype(&GoldNav_BreakObstacle) BreakObstacle = nullptr;
+    decltype(&GoldNav_RideLift) RideLift = nullptr;
+    decltype(&GoldNav_ViaTeleport) ViaTeleport = nullptr;
+    decltype(&GoldNav_ViaLink) ViaLink = nullptr;
+    decltype(&GoldNav_AutoDoors) AutoDoors = nullptr;
     decltype(&GoldNav_RetreatFrom) RetreatFrom = nullptr;
     decltype(&GoldNav_SeekCover) SeekCover = nullptr;
     decltype(&GoldNav_Editor) Editor = nullptr;
@@ -111,6 +118,7 @@ void OnMoveFinished(int entityIndex, int state)
     }
 }
 
+int g_break = -1;
 int g_events[GN_EVENT_COUNT];
 const char* const g_names[GN_EVENT_COUNT] = {
     "goldnav_move_started",
@@ -126,7 +134,7 @@ const char* const g_names[GN_EVENT_COUNT] = {
     "goldnav_patrol_point",
     "goldnav_retreat_result",
     "goldnav_cover_result",
-    "goldnav_formation_compact"
+    "goldnav_formation_compact", "goldnav_link_started"
 };
 bool g_registered = false;
 
@@ -154,6 +162,13 @@ bool BindApi()
     ok = Resolve(api.Vault, "GoldNav_Vault") && ok;
     ok = Resolve(api.SwimTo, "GoldNav_SwimTo") && ok;
     ok = Resolve(api.SyncGait, "GoldNav_SyncGait") && ok;
+    ok = Resolve(api.OpenDoor, "GoldNav_OpenDoor") && ok;
+    ok = Resolve(api.PressButton, "GoldNav_PressButton") && ok;
+    ok = Resolve(api.BreakObstacle, "GoldNav_BreakObstacle") && ok;
+    ok = Resolve(api.RideLift, "GoldNav_RideLift") && ok;
+    ok = Resolve(api.ViaTeleport, "GoldNav_ViaTeleport") && ok;
+    ok = Resolve(api.ViaLink, "GoldNav_ViaLink") && ok;
+    ok = Resolve(api.AutoDoors, "GoldNav_AutoDoors") && ok;
     ok = Resolve(api.RetreatFrom, "GoldNav_RetreatFrom") && ok;
     ok = Resolve(api.SeekCover, "GoldNav_SeekCover") && ok;
     ok = Resolve(api.Editor,"GoldNav_Editor") && ok;
@@ -624,6 +639,55 @@ cell AMX_NATIVE_CALL NativeSyncGait(AMX* amx, cell* p)
     return g_api.SyncGait(g_api.EdictByIndex(p[1]), p[2] != 0);
 }
 
+cell AMX_NATIVE_CALL NativeOpenDoor(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_open_door") || p[0] < 3 * int(sizeof(cell)) || (p[1] && !g_api.EdictByIndex(p[1])) || (p[2] && !g_api.EdictByIndex(p[2]))) return 0;
+    return g_api.OpenDoor(g_api.EdictByIndex(p[1]), g_api.EdictByIndex(p[2]), amx_ctof(p[3]));
+}
+
+cell AMX_NATIVE_CALL NativePressButton(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_press_button") || p[0] < 3 * int(sizeof(cell)) || (p[1] && !g_api.EdictByIndex(p[1])) || (p[2] && !g_api.EdictByIndex(p[2]))) return 0;
+    return g_api.PressButton(g_api.EdictByIndex(p[1]), g_api.EdictByIndex(p[2]), amx_ctof(p[3]));
+}
+
+cell AMX_NATIVE_CALL NativeBreakObstacle(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_break_obstacle") || p[0] < 3 * int(sizeof(cell)) || (p[1] && !g_api.EdictByIndex(p[1])) || (p[2] && !g_api.EdictByIndex(p[2]))) return 0;
+    if (!g_registered || g_break<0 || !g_api.BreakObstacle(g_api.EdictByIndex(p[1]), g_api.EdictByIndex(p[2]), amx_ctof(p[3]))) return 0;
+    MF_ExecuteForward(g_break,p[1],p[2]);
+    return 1;
+}
+
+cell AMX_NATIVE_CALL NativeRideLift(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_ride_lift") || p[0] < 5 * int(sizeof(cell)) || (p[1] && !g_api.EdictByIndex(p[1])) || (p[2] && !g_api.EdictByIndex(p[2]))) return 0;
+    const Vector exitPoint = ReadVector(amx,p[3]);
+    return g_api.RideLift(g_api.EdictByIndex(p[1]), g_api.EdictByIndex(p[2]), &exitPoint, amx_ctof(p[4]), amx_ctof(p[5]));
+}
+
+cell AMX_NATIVE_CALL NativeViaTeleport(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_via_teleport") || p[0] < 5 * int(sizeof(cell)) || (p[1] && !g_api.EdictByIndex(p[1])) || (p[2] && !g_api.EdictByIndex(p[2]))) return 0;
+    const Vector goal = ReadVector(amx,p[3]);
+    return g_api.ViaTeleport(g_api.EdictByIndex(p[1]), g_api.EdictByIndex(p[2]), &goal, amx_ctof(p[4]), amx_ctof(p[5]));
+}
+
+cell AMX_NATIVE_CALL NativeViaLink(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_via_link") || p[0] < 7 * int(sizeof(cell)) || (p[1] && !g_api.EdictByIndex(p[1]))) return 0;
+    const Vector entry = ReadVector(amx,p[2]);
+    const Vector destination = ReadVector(amx,p[3]);
+    const Vector goal = ReadVector(amx,p[4]);
+    return g_api.ViaLink(g_api.EdictByIndex(p[1]), &entry, &destination, &goal, p[5], amx_ctof(p[6]), amx_ctof(p[7]));
+}
+
+cell AMX_NATIVE_CALL NativeAutoDoors(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_auto_doors") || p[0] < 2 * int(sizeof(cell)) || (p[1] && !g_api.EdictByIndex(p[1]))) return 0;
+    return g_api.AutoDoors(g_api.EdictByIndex(p[1]), p[2] != 0);
+}
+
 cell AMX_NATIVE_CALL NativeRetreatFrom(AMX* amx, cell* p)
 {
     if (!RequireApi(amx, "goldnav_retreat") || p[0] < 6 * int(sizeof(cell))) return 0;
@@ -661,6 +725,13 @@ AMX_NATIVE_INFO g_NavmeshNatives[] = {
     {"goldnav_vault", NativeVault},
     {"goldnav_swim_to", NativeSwimTo},
     {"goldnav_sync_gait", NativeSyncGait},
+    {"goldnav_open_door", NativeOpenDoor},
+    {"goldnav_press_button", NativePressButton},
+    {"goldnav_break_obstacle", NativeBreakObstacle},
+    {"goldnav_ride_lift", NativeRideLift},
+    {"goldnav_via_teleport", NativeViaTeleport},
+    {"goldnav_via_link", NativeViaLink},
+    {"goldnav_auto_doors", NativeAutoDoors},
     {"goldnav_patrol", StartPatrol},
     {"goldnav_patrol_pause", PausePatrol},
     {"goldnav_set_acceleration", Acceleration},
@@ -710,6 +781,7 @@ void RegisterNavmeshForwards()
         g_events[i] = (i == GN_STARTED || i == GN_JUMPED || i == GN_REPLANNED)
             ? MF_RegisterForward(g_names[i], ET_IGNORE, FP_CELL, FP_DONE)
             : MF_RegisterForward(g_names[i], ET_IGNORE, FP_CELL, FP_CELL, FP_DONE);
+    g_break = MF_RegisterForward("goldnav_break_requested",ET_IGNORE,FP_CELL,FP_CELL,FP_DONE);
     g_registered = true;
     // forward goldnav_move_finished(entity, state);
     g_fwdMoveFinished = MF_RegisterForward("goldnav_move_finished", ET_IGNORE, FP_CELL, FP_CELL, FP_DONE);

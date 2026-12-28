@@ -117,7 +117,7 @@ GOLDNAV_API int GoldNav_GetVersion(void); // major*10000 + minor*100 + patch
 
 enum GoldNavEvent {
     GN_STARTED, GN_JUMPED, GN_LANDED, GN_LADDER_ON, GN_LADDER_OFF,
-    GN_STUCK, GN_REPLANNED, GN_LOST, GN_OBSTACLE, GN_CROUCH_CHANGED, GN_PATROL_POINT, GN_RETREAT_RESULT, GN_COVER_RESULT, GN_FORMATION_COMPACT, GN_EVENT_COUNT
+    GN_STUCK, GN_REPLANNED, GN_LOST, GN_OBSTACLE, GN_CROUCH_CHANGED, GN_PATROL_POINT, GN_RETREAT_RESULT, GN_COVER_RESULT, GN_FORMATION_COMPACT, GN_LINK_STARTED, GN_EVENT_COUNT
 };
 enum GoldNavAnimation {
     GN_ANIM_IDLE, GN_ANIM_WALK, GN_ANIM_RUN, GN_ANIM_JUMP, GN_ANIM_FALL,
@@ -131,6 +131,13 @@ GOLDNAV_API bool GoldNav_Strafe(edict_t* entity, edict_t* target);
 GOLDNAV_API bool GoldNav_Vault(edict_t* entity, const Vector* landing, float height, float speed);
 GOLDNAV_API bool GoldNav_SwimTo(edict_t* entity, const Vector* goal, float speed);
 GOLDNAV_API bool GoldNav_SyncGait(edict_t* entity, bool enabled);
+GOLDNAV_API bool GoldNav_OpenDoor(edict_t* entity, edict_t* door, float reach);
+GOLDNAV_API bool GoldNav_PressButton(edict_t* entity, edict_t* button, float reach);
+GOLDNAV_API bool GoldNav_BreakObstacle(edict_t* entity, edict_t* obstacle, float reach);
+GOLDNAV_API bool GoldNav_RideLift(edict_t* entity, edict_t* lift, const Vector* exitPoint, float timeout, float speed);
+GOLDNAV_API bool GoldNav_ViaTeleport(edict_t* entity, edict_t* trigger, const Vector* goal, float speed, float timeout);
+GOLDNAV_API bool GoldNav_ViaLink(edict_t* entity, const Vector* entry, const Vector* destination, const Vector* goal, int action, float speed, float timeout);
+GOLDNAV_API bool GoldNav_AutoDoors(edict_t* entity, bool enabled);
 GOLDNAV_API bool GoldNav_RetreatFrom(edict_t* ent, edict_t* threat, float distance, float speed, bool strict, int flags);
 GOLDNAV_API bool GoldNav_SeekCover(edict_t* ent, edict_t* target, float radius, float timeout, float speed, int flags);
 // Trusted server plugins only. Check admin rights before accepting client input.

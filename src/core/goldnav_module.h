@@ -67,6 +67,13 @@ public:
     bool Vault(edict_t* entity, const Vector* landing, float height, float speed);
     bool SwimTo(edict_t* entity, const Vector* goal, float speed);
     bool SyncGait(edict_t* entity, bool enabled);
+    bool OpenDoor(edict_t* entity, edict_t* door, float reach);
+    bool PressButton(edict_t* entity, edict_t* button, float reach);
+    bool BreakObstacle(edict_t* entity, edict_t* obstacle, float reach);
+    bool RideLift(edict_t* entity, edict_t* lift, const Vector* exitPoint, float timeout, float speed);
+    bool ViaTeleport(edict_t* entity, edict_t* trigger, const Vector* goal, float speed, float timeout);
+    bool ViaLink(edict_t* entity, const Vector* entry, const Vector* destination, const Vector* goal, int action, float speed, float timeout);
+    bool AutoDoors(edict_t* entity, bool enabled);
     bool RetreatFrom(edict_t* ent, edict_t* threat, float distance, float speed, bool strict, int flags);
     bool SeekCover(edict_t* ent, edict_t* target, float radius, float timeout, float speed, int flags);
     bool JoinFormation(edict_t* ent, edict_t* leader, int shape, int role, float spacing, float speed, int flags);
@@ -112,10 +119,18 @@ private:
         int sequence = -1, model = 0;
         float fps = 0, rate = 1, groundSpeed = 0;
     };
+    struct Crossing
+    {
+        enum Kind { None, Link, Teleport, Lift } kind = None;
+        int object = 0, serial = 0, phase = 0, action = 0;
+        Vec3 destination, goal;
+        float deadline = 0;
+    };
     struct Agent
     {
         int serial = 0; // edict_t::serialnumber на момент запроса: защита от переиспользования слота
         int state = GOLDNAV_STATE_IDLE;
+        Crossing crossing;
         int special = 0;
         std::vector<Vector> waypoints;
         Formation formation;
@@ -175,6 +190,7 @@ private:
         int face = 0, faceSerial = 0;
         int syncGait = -1;
         bool automatic[GN_ANIM_COUNT]{};
+        bool autoDoors = false;
         bool autoCrouch = false, crouched = false;
         Vector originalMins, originalMaxs;
         int standingSequence = -1;
@@ -198,6 +214,7 @@ private:
 
     void Orient(edict_t*, EntityParams&, float);
     void SpecialStep(edict_t*, Agent&, float);
+    bool Cross(edict_t*, Agent&, float);
     void UpdatePosture(edict_t*, Agent*, bool walking);
     void UpdateFormations();
     void UpdateCrowd();
