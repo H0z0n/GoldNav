@@ -15,6 +15,7 @@
 #include "pathfollower/path_follower.h"
 #include "pathfollower/patrol.h"
 #include "navmesh/retreat.h"
+#include "navmesh/tactics.h"
 #include "metamod/engine_collision_world.h"
 #include "metamod/obstacle_tracker.h"
 #include "navmesh/obstacle_set.h"
@@ -52,6 +53,7 @@ public:
 
     void SetEventCallback(GoldNavEventCallback callback) { m_event = callback; }
     bool RetreatFrom(edict_t* ent, edict_t* threat, float distance, float speed, bool strict, int flags);
+    bool SeekCover(edict_t* ent, edict_t* target, float radius, float timeout, float speed, int flags);
     bool PatrolStart(edict_t*, const Vector*, const float*, int, float, int, int);
     bool PatrolPause(edict_t*, bool);
     bool SetAcceleration(edict_t*, float, float);
@@ -92,6 +94,7 @@ private:
     {
         int serial = 0; // edict_t::serialnumber на момент запроса: защита от переиспользования слота
         int state = GOLDNAV_STATE_IDLE;
+        Tactic tactic;
         Retreat retreat;
         Patrol patrol;
         Vec3 goal;

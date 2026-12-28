@@ -1,5 +1,6 @@
 // Обновление 1.1: динамические препятствия, прыжки, плавность.
 #include "micro_test.h"
+#include "navmesh/tactics.h"
 #include "navmesh/retreat.h"
 #include "pathfollower/patrol.h"
 #include "navmesh/dirty_box.h"
@@ -485,8 +486,35 @@ static void Test_Retreat()
     GN_CHECK(!r.Consider(path,risks));
 }
 
+static void Test_Cover()
+{
+    BoxWorld base;
+    AddRoom(base,512);
+    ObstacleSet set;
+    ObstacleWorld world(base,set);
+    Tactic t;
+    t.eye = Vec3(-100,0,64);
+    t.radius = 240;
+    Vec3 end(100,0,0);
+    GN_CHECK(!IsCovered(world,t.eye,end,72));
+    set.Set(8,Vec3(-5,-64,0),Vec3(5,64,45));
+    GN_CHECK(!IsCovered(world,t.eye,end,72));
+    set.Set(8,Vec3(-5,-64,0),Vec3(5,64,100));
+    GN_CHECK(IsCovered(world,t.eye,end,72));
+    PlanResult plan;
+    plan.points = {end};
+    t.Consider(plan,RiskZones(),world,72);
+    GN_CHECK(t.best == 1e30f);
+    plan.status = PlanStatus::Found;
+    t.Consider(plan,RiskZones(),world,72);
+    GN_CHECK(t.goal.x == 100);
+    set.Remove(8);
+    GN_CHECK(!IsCovered(world,t.eye,end,72));
+}
+
 static void RunAllTests()
 {
+    GN_RUN(Test_Cover);
     GN_RUN(Test_Retreat);
     GN_RUN(Test_Patrol);
     GN_RUN(Test_PhysicalSpeed);

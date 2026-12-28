@@ -166,6 +166,9 @@ native bool:goldnav_set_animation_name(entity, slot, const name[], Float:rate = 
 native bool:goldnav_retreat(entity, threat, Float:distance = 384.0, Float:speed = 200.0, bool:strict = false, flags = 0);
 forward goldnav_retreat_result(entity, bool:success);
 
+native bool:goldnav_seek_cover(entity, threat, Float:radius = 384.0, Float:timeout = 8.0, Float:speed = 200.0, flags = 0);
+forward goldnav_cover_result(entity, bool:success);
+
 #define GOLDNAV_PATROL_ONCE 0
 #define GOLDNAV_PATROL_LOOP 1
 #define GOLDNAV_PATROL_PINGPONG 2

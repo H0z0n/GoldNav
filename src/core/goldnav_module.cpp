@@ -475,6 +475,22 @@ void GoldNavModule::Emit(int id, const Agent& a, int event, int other, float val
     m_finished.push_back({id, a.serial, a.request, event, other, value});
 }
 
+bool GoldNavModule::SeekCover(edict_t* ent, edict_t* target, float radius, float timeout, float speed, int flags)
+{
+    if (!IsValidEntity(ent) || !IsValidEntity(target) || target == ent || ENTINDEX(target) <= 0 ||
+        !(radius >= 32 && radius <= 4096 && timeout > 0 && timeout <= 3600 && speed >= 1 && speed <= 2000))
+        return false;
+    const auto feet = FromEngine(ent->v.origin) + ComputeEntityHull(ent).feetOffset;
+    if (!MoveEntityTo(ent,feet,speed,GOLDNAV_HULL_AUTO,flags | GOLDNAV_MOVE_EXACT)) return false;
+    auto& t = m_agents.at(ENTINDEX(ent)).tactic;
+    t.target = ENTINDEX(target);
+    t.serial = target->serialnumber;
+    t.radius = radius;
+    t.timeout = timeout;
+    t.deadline = gpGlobals->time + timeout;
+    return true;
+}
+
 bool GoldNavModule::RetreatFrom(edict_t* ent, edict_t* threat, float distance, float speed, bool strict, int flags)
 {
     if (!IsValidEntity(ent) || !IsValidEntity(threat) || threat == ent || ENTINDEX(threat) <= 0 ||
@@ -1009,6 +1025,7 @@ bool GoldNavModule::MoveEntityTo(edict_t* ent, const Vec3& goal, float speed, in
             it->second.follow.Action(it->second.follow.currentIndex) != Traversal::Walk)
         {
             Agent& current = it->second;
+            current.tactic = Tactic();
             current.retreat = Retreat();
             current.patrol = Patrol();
             current.target = 0;
@@ -1164,6 +1181,22 @@ void GoldNavModule::FinishAgent(int entIndex, edict_t* ent, Agent& agent, int st
     agent.velocity = Vec3();
     agent.jumping = agent.airborne = false;
     agent.ladder = 0;
+    if (agent.tactic.target)
+    {
+        auto& t = agent.tactic;
+        if (state == GOLDNAV_STATE_ARRIVED && ent)
+        {
+            t.holding = true;
+            t.checkAt = 0;
+            agent.state = GOLDNAV_STATE_MOVING;
+            agent.holding = true;
+            agent.pendingTime = 0;
+            Emit(entIndex,agent,GN_COVER_RESULT,1);
+            return;
+        }
+        Emit(entIndex,agent,GN_COVER_RESULT,0);
+        agent.tactic = Tactic();
+    }
     if (agent.retreat.threat)
     {
         const auto& r = agent.retreat;
@@ -1232,6 +1265,33 @@ void GoldNavModule::PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& 
     PlanConfig config = MakePlanConfig(agent.flags, ent);
     config.speed = agent.speed;
     config.gravity = ConfigGravity() * (ent->v.gravity > 0 ? ent->v.gravity : 1);
+    auto& tactic = agent.tactic;
+    if (tactic.target && !tactic.chosen)
+    {
+        const float height = std::max(1.f,GetHullDef(hull.hull).height);
+        const Vec3 candidate = tactic.Candidate(tactic.sample++);
+        auto node = layer.grid.FindNearestNode(candidate,VariantOfHull(planHull),64,2);
+        if (node != kInvalidNodeId)
+        {
+            Vec3 pos = layer.grid.Node(node).pos;
+            if (Distance(pos,feet) <= tactic.radius && IsCovered(m_navWorld,tactic.eye,pos,height))
+            {
+                config.allowPartial = false;
+                ++m_paths;
+                auto plan = m_planner.Plan(layer.grid,&m_navWorld,feet,pos,planHull,config);
+                tactic.Consider(plan,m_risks,m_navWorld,height);
+            }
+        }
+        if (tactic.sample < 24) return;
+        if (tactic.best == 1e30f)
+        {
+            FinishAgent(entIndex,ent,agent,GOLDNAV_STATE_FAILED);
+            return;
+        }
+        tactic.chosen = true;
+        agent.goal = tactic.goal;
+        return;
+    }
     auto& retreat = agent.retreat;
     if (retreat.threat && !retreat.chosen)
     {
@@ -1358,6 +1418,38 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
     const EntityHullInfo hull = ComputeEntityHull(ent);
     const Vec3 feet = FromEngine(ent->v.origin) + hull.feetOffset;
 
+    auto& t = agent.tactic;
+    if (t.target && !agent.airborne && agent.follow.Action(agent.follow.currentIndex) == Traversal::Walk)
+    {
+        auto* enemy = GoldNav_EdictByIndex(t.target);
+        const float now = gpGlobals->time;
+        if (!IsValidEntity(enemy) || enemy->serialnumber != t.serial ||
+            (!t.holding && now >= t.deadline))
+        {
+            FinishAgent(entIndex,ent,agent,GOLDNAV_STATE_FAILED);
+            return;
+        }
+        if (!t.sample || now >= t.checkAt)
+        {
+            t.checkAt = now + 0.2f;
+            Vec3 center = FromEngine(enemy->v.origin) + ComputeEntityHull(enemy).feetOffset;
+            Vec3 eye = center + Vec3(0,0,0.9f*(enemy->v.maxs.z-enemy->v.mins.z));
+            if (t.chosen && (!IsCovered(m_navWorld,eye,t.holding ? feet : t.goal,GetHullDef(hull.hull).height)
+                || m_risks.Cost(t.goal,t.goal) < 0))
+            {
+                if (t.holding) t.deadline = now + t.timeout;
+                t.Reset();
+                agent.holding = false;
+                agent.state = GOLDNAV_STATE_PENDING;
+                agent.follow.Reset();
+                agent.startSeeded = agent.goalSeeded = false;
+            }
+            if (!t.sample) t.origin = feet;
+            t.center = center;
+            t.eye = eye;
+        }
+        if (t.holding) return;
+    }
     if (agent.retreat.threat && !agent.airborne &&
         agent.follow.Action(agent.follow.currentIndex) == Traversal::Walk)
     {
@@ -1806,6 +1898,9 @@ void GoldNav_StopFollowing(edict_t* entity)
 void GoldNav_SetEventCallback(GoldNavEventCallback cb) { GoldNavModule::Instance().SetEventCallback(cb); }
 bool GoldNav_RetreatFrom(edict_t* ent, edict_t* threat, float distance, float speed, bool strict, int flags)
 { return GoldNavModule::Instance().RetreatFrom(ent, threat, distance, speed, strict, flags); }
+
+bool GoldNav_SeekCover(edict_t* ent, edict_t* target, float radius, float timeout, float speed, int flags)
+{ return GoldNavModule::Instance().SeekCover(ent, target, radius, timeout, speed, flags); }
 
 bool GoldNav_PatrolStart(edict_t* e, const Vector* points, const float* waits, int count, float speed, int mode, int flags)
 { return GoldNavModule::Instance().PatrolStart(e,points,waits,count,speed,mode,flags); }

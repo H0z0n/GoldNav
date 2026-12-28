@@ -30,6 +30,7 @@ namespace {
 struct GoldNavApi
 {
     decltype(&GoldNav_RetreatFrom) RetreatFrom = nullptr;
+    decltype(&GoldNav_SeekCover) SeekCover = nullptr;
     decltype(&GoldNav_PatrolStart) PatrolStart = nullptr;
     decltype(&GoldNav_PatrolPause) PatrolPause = nullptr;
     decltype(&GoldNav_SetAcceleration) SetAcceleration = nullptr;
@@ -115,7 +116,8 @@ const char* const g_names[GN_EVENT_COUNT] = {
     "goldnav_obstacle_detected",
     "goldnav_crouch_changed",
     "goldnav_patrol_point",
-    "goldnav_retreat_result"
+    "goldnav_retreat_result",
+    "goldnav_cover_result"
 };
 bool g_registered = false;
 
@@ -138,6 +140,7 @@ bool BindApi()
     GoldNavApi api;
     bool ok = true;
     ok = Resolve(api.RetreatFrom, "GoldNav_RetreatFrom") && ok;
+    ok = Resolve(api.SeekCover, "GoldNav_SeekCover") && ok;
     ok = Resolve(api.PatrolStart, "GoldNav_PatrolStart") && ok;
     ok = Resolve(api.PatrolPause, "GoldNav_PatrolPause") && ok;
     ok = Resolve(api.SetAcceleration, "GoldNav_SetAcceleration") && ok;
@@ -572,7 +575,14 @@ cell AMX_NATIVE_CALL NativeRetreatFrom(AMX* amx, cell* p)
     return g_api.RetreatFrom(g_api.EdictByIndex(p[1]), g_api.EdictByIndex(p[2]), amx_ctof(p[3]), amx_ctof(p[4]), p[5] != 0, p[6]);
 }
 
+cell AMX_NATIVE_CALL NativeSeekCover(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx, "goldnav_seek_cover") || p[0] < 6 * int(sizeof(cell))) return 0;
+    return g_api.SeekCover(g_api.EdictByIndex(p[1]), g_api.EdictByIndex(p[2]), amx_ctof(p[3]), amx_ctof(p[4]), amx_ctof(p[5]), p[6]);
+}
+
 AMX_NATIVE_INFO g_NavmeshNatives[] = {
+    {"goldnav_seek_cover", NativeSeekCover},
     {"goldnav_retreat", NativeRetreatFrom},
     {"goldnav_patrol", StartPatrol},
     {"goldnav_patrol_pause", PausePatrol},

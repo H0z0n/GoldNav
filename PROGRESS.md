@@ -40,3 +40,5 @@ python build/package14.py обновил dist и сверил ZIP CRC и сод�
 Windows 10/10. Исправлен порядок событий отступления в AMXX. Повтор Windows, Linux legacy incremental и демо.
 Windows 10/10, Pawn 6/6, HLDS PID 17560 остановлен. build/GoldNav-1.5.0-dev-HLDS.log: точки 0/1, пауза, strict retreat 192.3/192. Linux завис 17/31, WSL WSAETIMEDOUT. Только Ubuntu, все wslhost запущены текущей сборкой в 08:41:41–44, wsl.exe только сборка и диагностика. Перезапуск созданной для сборки сессии и повтор -j 1.
 Повтор Linux -j 1 успешен, 10/10, build/linux15retry.log. file i386, readelf libc/libm/libdl/ld-linux GLIBC до 2.17, nm -D новые функции, Meta_Attach и AMXX_Attach. README RU/EN, dist, python build/package15.py, 15 файлов в каждом ZIP, CRC и побайтовая сверка. Видео нет, локальный HLDS без клиента. Далее сверка с коммитом и публикация 1.5.
+6.1 src/navmesh/tactics.h, core, API, tests/test_dynamic. Сборка и тест Windows.
+6.1 CTest Windows 10/10, Test_Cover проверяет низкие/высокие ящики, недоступный путь и удаление. Далее общий HLDS.
