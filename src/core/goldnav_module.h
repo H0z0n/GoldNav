@@ -61,6 +61,11 @@ public:
     int GetEntityState(edict_t* ent) const;
 
     void SetEventCallback(GoldNavEventCallback callback) { m_event = callback; }
+    bool SmoothCrouch(edict_t* entity, float seconds);
+    bool AutoAnimation(edict_t* entity, bool enabled);
+    bool Strafe(edict_t* entity, edict_t* target);
+    bool Vault(edict_t* entity, const Vector* landing, float height, float speed);
+    bool SwimTo(edict_t* entity, const Vector* goal, float speed);
     bool RetreatFrom(edict_t* ent, edict_t* threat, float distance, float speed, bool strict, int flags);
     bool SeekCover(edict_t* ent, edict_t* target, float radius, float timeout, float speed, int flags);
     bool JoinFormation(edict_t* ent, edict_t* leader, int shape, int role, float spacing, float speed, int flags);
@@ -110,6 +115,8 @@ private:
     {
         int serial = 0; // edict_t::serialnumber на момент запроса: защита от переиспользования слота
         int state = GOLDNAV_STATE_IDLE;
+        int special = 0;
+        std::vector<Vector> waypoints;
         Formation formation;
         Tactic tactic;
         Retreat retreat;
@@ -163,6 +170,9 @@ private:
     struct EntityParams
     {
         int serial = 0;
+        float seconds = 0, blend = 0;
+        int face = 0, faceSerial = 0;
+        bool automatic[GN_ANIM_COUNT]{};
         bool autoCrouch = false, crouched = false;
         Vector originalMins, originalMaxs;
         int standingSequence = -1;
@@ -184,6 +194,8 @@ private:
         float value;
     };
 
+    void Orient(edict_t*, EntityParams&, float);
+    void SpecialStep(edict_t*, Agent&, float);
     void UpdatePosture(edict_t*, Agent*, bool walking);
     void UpdateFormations();
     void UpdateCrowd();

@@ -526,6 +526,7 @@ bool GoldNavModule::SetAnimation(edict_t* ent, int slot, int sequence, const cha
             if (!std::strncmp(seq[sequence].label, name, sizeof(seq[sequence].label))) break;
     }
     if (sequence < -1 || sequence >= hdr->numseq) return false;
+    ParamsFor(ent)->automatic[slot] = false;
     auto& anim = ParamsFor(ent)->animations[slot];
     anim = Animation();
     if (sequence >= 0)
@@ -552,6 +553,15 @@ void GoldNavModule::Agent::Animate(edict_t* ent, bool running, int slot, float s
     if (holdCrouch) slot = GN_ANIM_CROUCH;
     if (running && slot == GN_ANIM_IDLE)
         slot = speed < 120 ? GN_ANIM_WALK : GN_ANIM_RUN;
+    if (params && params->face && running && (slot == GN_ANIM_WALK || slot == GN_ANIM_RUN))
+    {
+        const float angle = ent->v.angles.y * 0.017453293f;
+        const float x = velocity.x * std::cos(angle) + velocity.y * std::sin(angle);
+        const float y = velocity.y * std::cos(angle) - velocity.x * std::sin(angle);
+        const int dir = std::abs(y) > std::abs(x) ? (y > 0 ? GN_ANIM_LEFT : GN_ANIM_RIGHT)
+                                                  : (x < 0 ? GN_ANIM_BACK : slot);
+        if (params->animations[dir].sequence >= 0) slot = dir;
+    }
     if (params) anim = params->animations[slot];
     if (holdCrouch) anim.rate = 0;
     if (running && (slot == GN_ANIM_WALK || slot == GN_ANIM_RUN || slot == GN_ANIM_CROUCH))
@@ -671,6 +681,8 @@ bool GoldNavModule::SetAcceleration(edict_t* ent, float accel, float brake)
     return true;
 }
 
+#include "motion.inl"
+
 bool GoldNavModule::SetAutoCrouch(edict_t* ent, bool enabled)
 {
     if (!IsValidEntity(ent) || ENTINDEX(ent) <= gpGlobals->maxClients) return false;
@@ -688,7 +700,7 @@ bool GoldNavModule::SetAutoCrouch(edict_t* ent, bool enabled)
     auto it = m_agents.find(ENTINDEX(ent));
     Agent* a = it != m_agents.end() && it->second.serial == ent->serialnumber ? &it->second : nullptr;
     if (!enabled) UpdatePosture(ent, a, false);
-    if (a && a->state == GOLDNAV_STATE_MOVING) a->state = GOLDNAV_STATE_PENDING;
+    if (a && !a->special && a->state == GOLDNAV_STATE_MOVING) a->state = GOLDNAV_STATE_PENDING;
     return true;
 }
 
@@ -696,15 +708,17 @@ void GoldNavModule::UpdatePosture(edict_t* ent, Agent* agent, bool walking)
 {
     if (!ParamsOf(ent)) return;
     auto& p = *ParamsFor(ent);
-    if (!p.autoCrouch && !p.crouched) return;
+    if (!p.autoCrouch && !p.crouched && !p.blend) return;
     Vector lo = p.originalMins;
-    lo.z = PostureMinZ(p.originalMins.z, p.crouched);
+    const float shift = PostureMinZ(lo.z,true) - lo.z;
+    lo.z += shift * p.blend;
     Vector hi = p.originalMaxs;
     if (ent->v.mins != lo || ent->v.maxs.x != hi.x || ent->v.maxs.y != hi.y ||
-        ent->v.maxs.z != (p.crouched ? lo.z + 36 : hi.z))
+        ent->v.maxs.z != (hi.z + (shift - 36) * p.blend))
     {
         // Another plugin took ownership of this hull.
         p.autoCrouch = p.crouched = false;
+        p.blend = 0;
         return;
     }
     const Vec3 feet = FromEngine(ent->v.origin) + Vec3(0,0,lo.z);
@@ -722,11 +736,21 @@ void GoldNavModule::UpdatePosture(edict_t* ent, Agent* agent, bool walking)
         g_engfuncs.pfnTraceHull(start, end, dont_ignore_monsters, duck ? head_hull : human_hull, ent, &tr);
         return !tr.fAllSolid && !tr.fStartSolid && tr.flFraction == 1;
     };
-    if (!p.crouched && !ahead.LengthSq()) return;
+    if (!p.crouched && !ahead.LengthSq() && !p.blend) return;
     const bool standing = clear(false, ahead);
-    if (WantCrouch(p.crouched, ahead.LengthSq() > 0, standing,
-                   !standing && !p.crouched && clear(true, ahead)) == p.crouched) return;
-    lo.z = PostureMinZ(p.originalMins.z, !p.crouched);
+    const bool want = WantCrouch(p.crouched || p.blend > 0, ahead.LengthSq() > 0, standing,
+                   !standing && !p.crouched && clear(true, ahead));
+    const float step = p.seconds > 0 ? std::max(0.001f,gpGlobals->frametime) / p.seconds : 1.f;
+    float next = std::clamp(p.blend + (want ? step : -step),0.f,1.f);
+    if (next == p.blend) return;
+    p.blend = next;
+    lo.z = p.originalMins.z + shift * next;
+    hi.z += (shift - 36) * next;
+    g_engfuncs.pfnSetSize(ent, lo, hi);
+    Vector origin = ent->v.origin;
+    origin.z = feet.z - lo.z;
+    g_engfuncs.pfnSetOrigin(ent, origin);
+    if ((next > 0 && next < 1) || want == p.crouched) return;
     if (p.crouched)
     {
         ent->v.flags &= ~FL_DUCKING;
@@ -749,15 +773,7 @@ void GoldNavModule::UpdatePosture(edict_t* ent, Agent* agent, bool walking)
         p.standingSequence = hasIdle ? idle.sequence : saved ? agent->savedSequence : ent->v.sequence;
         p.standingFrame = hasIdle ? 0 : saved ? agent->savedFrame : ent->v.frame;
         p.standingRate = hasIdle ? idle.rate : saved ? agent->savedRate : ent->v.framerate;
-        hi.z = lo.z + 36;
         ent->v.flags |= FL_DUCKING;
-    }
-    g_engfuncs.pfnSetSize(ent, lo, hi);
-    if (ent->v.origin.z != feet.z - lo.z)
-    {
-        Vector origin = ent->v.origin;
-        origin.z = feet.z - lo.z;
-        g_engfuncs.pfnSetOrigin(ent, origin);
     }
     p.crouched = !p.crouched;
     if (agent) Emit(ENTINDEX(ent), *agent, GN_CROUCH_CHANGED, p.crouched);
@@ -1254,6 +1270,7 @@ GoldNavModule::Agent* GoldNavModule::BeginAgent(edict_t* ent, int& outIndex)
     const bool continuing = agent.serial == ent->serialnumber && agent.state == GOLDNAV_STATE_MOVING &&
                             agent.hasLastFeet && agent.mover.onGround;
     const Vec3 carry = continuing ? agent.follow.velocity : Vec3();
+    if (agent.serial == ent->serialnumber && agent.special) ent->v.flags &= ~FL_ONGROUND;
     if (agent.serial == ent->serialnumber) agent.Animate(ent, false);
     const int previous = continuing && agent.runModel == ent->v.modelindex ? agent.runSequence : -1;
     const float phase = agent.runFrame;
@@ -1710,6 +1727,7 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
     EntityHullInfo hull = ComputeEntityHull(ent);
     const Vec3 feet = FromEngine(ent->v.origin) + hull.feetOffset;
 
+    if (agent.special) return SpecialStep(ent,agent,frameTime);
     auto& t = agent.tactic;
     if (t.target && !agent.airborne && agent.follow.Action(agent.follow.currentIndex) == Traversal::Walk)
     {
@@ -1857,6 +1875,12 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
     {
         const bool wasCrouched = limits && limits->crouched;
         UpdatePosture(ent, &agent, true);
+        if (limits && limits->blend > 0 && limits->blend < 1)
+        {
+            agent.velocity = Vec3();
+            agent.Animate(ent,false);
+            return;
+        }
         if (limits && limits->crouched != wasCrouched)
             hull = ComputeEntityHull(ent);
     }
@@ -1878,7 +1902,7 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
     }
     if (step.result != FollowResult::NoPath)
     {
-        ApplyFollowStep(ent, hull, step, agent.mover, (agent.flags & GOLDNAV_MOVE_NO_TURN) == 0, frameTime);
+        ApplyFollowStep(ent, hull, step, agent.mover, !(limits && limits->face) && (agent.flags & GOLDNAV_MOVE_NO_TURN) == 0, frameTime);
     }
     const auto& f = agent.follow;
     const size_t idx = f.currentIndex;
@@ -2028,10 +2052,14 @@ void GoldNavModule::OnStartFrame(float frameTime)
     if (gpGlobals && m_risks.Expire(gpGlobals->time)) { m_routes.Clear(); m_navChanged = true; }
     for (auto& pair : m_params)
     {
-        if (!pair.second.crouched || IsBeingMoved(pair.first)) continue;
+        auto& p = pair.second;
+        if (!p.face && !p.crouched && !p.blend) continue;
         auto* ent = GoldNav_EdictByIndex(pair.first);
         if (IsValidEntity(ent) && ent->serialnumber == pair.second.serial)
-            UpdatePosture(ent, nullptr, false);
+        {
+            Orient(ent,p,frameTime);
+            if (!IsBeingMoved(pair.first)) UpdatePosture(ent, nullptr, false);
+        }
     }
     UpdateDynamicObjects();
     TickGeneration();
@@ -2041,7 +2069,7 @@ void GoldNavModule::OnStartFrame(float frameTime)
         m_navChanged = false;
         for (auto& entry : m_agents)
         {
-            if (entry.second.state != GOLDNAV_STATE_MOVING) continue;
+            if (entry.second.special || entry.second.state != GOLDNAV_STATE_MOVING) continue;
             if (entry.second.follow.Action(entry.second.follow.currentIndex) != Traversal::Walk)
             {
                 entry.second.replanOnLanding = true;
@@ -2310,3 +2338,18 @@ edict_t* GoldNav_EdictByIndex(int index)
     }
     return ent;
 }
+
+bool GoldNav_SmoothCrouch(edict_t* entity, float seconds)
+{ return GoldNavModule::Instance().SmoothCrouch(entity, seconds); }
+
+bool GoldNav_AutoAnimation(edict_t* entity, bool enabled)
+{ return GoldNavModule::Instance().AutoAnimation(entity, enabled); }
+
+bool GoldNav_Strafe(edict_t* entity, edict_t* target)
+{ return GoldNavModule::Instance().Strafe(entity, target); }
+
+bool GoldNav_Vault(edict_t* entity, const Vector* landing, float height, float speed)
+{ return GoldNavModule::Instance().Vault(entity, landing, height, speed); }
+
+bool GoldNav_SwimTo(edict_t* entity, const Vector* goal, float speed)
+{ return GoldNavModule::Instance().SwimTo(entity, goal, speed); }

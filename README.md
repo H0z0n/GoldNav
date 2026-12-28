@@ -10,7 +10,13 @@ its way.
 The navigation grid is built automatically when a map starts (a fraction of a second to a
 couple of seconds). No waypoint files to prepare.
 
-Version: **1.8.1-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+Version: **1.9.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+
+## 1.9.0-dev
+
+Optional stance interpolation, sequence matching, target-facing strafing, checked vault and direct 3D swim segments. See pawn/include/goldnav.inc. Vault and swim require a centered 32×32×72 NPC. Chain swim goals for bends.
+
+[GitHub](https://github.com/H0z0n/GoldNav/releases/tag/v1.9.0-dev)
 
 ## 1.8.1-dev
 

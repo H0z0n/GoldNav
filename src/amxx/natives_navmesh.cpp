@@ -29,6 +29,11 @@ namespace {
 // goldnav_mm в момент первого вызова натива.
 struct GoldNavApi
 {
+    decltype(&GoldNav_SmoothCrouch) SmoothCrouch = nullptr;
+    decltype(&GoldNav_AutoAnimation) AutoAnimation = nullptr;
+    decltype(&GoldNav_Strafe) Strafe = nullptr;
+    decltype(&GoldNav_Vault) Vault = nullptr;
+    decltype(&GoldNav_SwimTo) SwimTo = nullptr;
     decltype(&GoldNav_RetreatFrom) RetreatFrom = nullptr;
     decltype(&GoldNav_SeekCover) SeekCover = nullptr;
     decltype(&GoldNav_Editor) Editor = nullptr;
@@ -142,6 +147,11 @@ bool BindApi()
 
     GoldNavApi api;
     bool ok = true;
+    ok = Resolve(api.SmoothCrouch, "GoldNav_SmoothCrouch") && ok;
+    ok = Resolve(api.AutoAnimation, "GoldNav_AutoAnimation") && ok;
+    ok = Resolve(api.Strafe, "GoldNav_Strafe") && ok;
+    ok = Resolve(api.Vault, "GoldNav_Vault") && ok;
+    ok = Resolve(api.SwimTo, "GoldNav_SwimTo") && ok;
     ok = Resolve(api.RetreatFrom, "GoldNav_RetreatFrom") && ok;
     ok = Resolve(api.SeekCover, "GoldNav_SeekCover") && ok;
     ok = Resolve(api.Editor,"GoldNav_Editor") && ok;
@@ -574,6 +584,38 @@ cell AMX_NATIVE_CALL PausePatrol(AMX* amx, cell* p)
            g_api.PatrolPause(g_api.EdictByIndex(p[1]),p[2] != 0);
 }
 
+cell AMX_NATIVE_CALL NativeSmoothCrouch(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_smooth_crouch") || p[0] < 2 * int(sizeof(cell)) || (p[1] && !g_api.EdictByIndex(p[1]))) return 0;
+    return g_api.SmoothCrouch(g_api.EdictByIndex(p[1]), amx_ctof(p[2]));
+}
+
+cell AMX_NATIVE_CALL NativeAutoAnimation(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_auto_animation") || p[0] < 2 * int(sizeof(cell)) || (p[1] && !g_api.EdictByIndex(p[1]))) return 0;
+    return g_api.AutoAnimation(g_api.EdictByIndex(p[1]), p[2] != 0);
+}
+
+cell AMX_NATIVE_CALL NativeStrafe(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_strafe") || p[0] < 2 * int(sizeof(cell)) || (p[1] && !g_api.EdictByIndex(p[1])) || (p[2] && !g_api.EdictByIndex(p[2]))) return 0;
+    return g_api.Strafe(g_api.EdictByIndex(p[1]), p[2] ? g_api.EdictByIndex(p[2]) : nullptr);
+}
+
+cell AMX_NATIVE_CALL NativeVault(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_vault") || p[0] < 4 * int(sizeof(cell)) || (p[1] && !g_api.EdictByIndex(p[1]))) return 0;
+    const Vector landing = ReadVector(amx,p[2]);
+    return g_api.Vault(g_api.EdictByIndex(p[1]), &landing, amx_ctof(p[3]), amx_ctof(p[4]));
+}
+
+cell AMX_NATIVE_CALL NativeSwimTo(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_swim_to") || p[0] < 3 * int(sizeof(cell)) || (p[1] && !g_api.EdictByIndex(p[1]))) return 0;
+    const Vector goal = ReadVector(amx,p[2]);
+    return g_api.SwimTo(g_api.EdictByIndex(p[1]), &goal, amx_ctof(p[3]));
+}
+
 cell AMX_NATIVE_CALL NativeRetreatFrom(AMX* amx, cell* p)
 {
     if (!RequireApi(amx, "goldnav_retreat") || p[0] < 6 * int(sizeof(cell))) return 0;
@@ -605,6 +647,11 @@ AMX_NATIVE_INFO g_NavmeshNatives[] = {
     {"goldnav_formation", NativeJoinFormation},
     {"goldnav_seek_cover", NativeSeekCover},
     {"goldnav_retreat", NativeRetreatFrom},
+    {"goldnav_smooth_crouch", NativeSmoothCrouch},
+    {"goldnav_auto_animation", NativeAutoAnimation},
+    {"goldnav_strafe", NativeStrafe},
+    {"goldnav_vault", NativeVault},
+    {"goldnav_swim_to", NativeSwimTo},
     {"goldnav_patrol", StartPatrol},
     {"goldnav_patrol_pause", PausePatrol},
     {"goldnav_set_acceleration", Acceleration},

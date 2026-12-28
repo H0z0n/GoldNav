@@ -202,7 +202,7 @@ forward goldnav_move_finished(entity, result);
 
 enum {
     GN_ANIM_IDLE, GN_ANIM_WALK, GN_ANIM_RUN, GN_ANIM_JUMP, GN_ANIM_FALL,
-    GN_ANIM_LAND, GN_ANIM_CLIMB, GN_ANIM_CROUCH, GN_ANIM_COUNT
+    GN_ANIM_LAND, GN_ANIM_CLIMB, GN_ANIM_CROUCH, GN_ANIM_LEFT, GN_ANIM_RIGHT, GN_ANIM_BACK, GN_ANIM_VAULT, GN_ANIM_SWIM, GN_ANIM_COUNT
 };
 
 /**
@@ -593,3 +593,51 @@ forward goldnav_crouch_changed(entity, bool:crouched);
  * @param obstacle       Индекс препятствия или 0 для мира либо неизвестной причины.
  */
 forward goldnav_obstacle_detected(entity, obstacle);
+
+/**
+ * Длительность смены стойки для auto_crouch (0..1 с). Ноль возвращает мгновенную смену.
+ *
+ * @param entity NPC с включённым goldnav_set_auto_crouch. На время перехода шаг приостанавливается.
+ * @param seconds Секунды на полный переход, 0 отключает сглаживание.
+ * @return true при сохранении настройки.
+ */
+native bool:goldnav_smooth_crouch(entity, Float:seconds=0.18);
+
+/**
+ * Заполняет свободные слоты по именам sequence текущей модели. false удаляет только автоматически назначенные слоты.
+ *
+ * @param entity Индекс NPC. Повторите после замены модели.
+ * @param enabled true ищет известные имена, false очищает автоматические слоты.
+ * @return true при новом совпадении или отключении.
+ */
+native bool:goldnav_auto_animation(entity, bool:enabled=true);
+
+/**
+ * При движении разворачивает корпус к target, включая ход назад. target=0 отключает режим.
+ *
+ * @param entity Индекс NPC. Слоты LEFT, RIGHT и BACK необязательны.
+ * @param target Индекс цели или 0 для обычного поворота.
+ * @return true при смене режима.
+ */
+native bool:goldnav_strafe(entity, target);
+
+/**
+ * Перелезает к точке у ног за препятствием. height задаёт предел подъёма. Отмена через goldnav_stop_following.
+ *
+ * @param entity NPC с границами ±16, ±16, ±36.
+ * @param landing Координаты пола в пределах 256 юнитов.
+ * @param height Предел подъёма в юнитах (8..160).
+ * @param speed Скорость в юнитах/с (0..600, исключая 0).
+ * @return true при старте. Итог в goldnav_move_finished.
+ */
+native bool:goldnav_vault(entity, const Float:landing[3], Float:height=80.0, Float:speed=160.0);
+
+/**
+ * Плывёт к координатам центра корпуса в воде, включая погружение и подъём. Отмена через goldnav_stop_following.
+ *
+ * @param entity NPC с границами ±16, ±16, ±36.
+ * @param goal Конец свободного прямого отрезка до 2048 юнитов в воде.
+ * @param speed Скорость в юнитах/с (0..600, исключая 0).
+ * @return true при старте. Итог в goldnav_move_finished.
+ */
+native bool:goldnav_swim_to(entity, const Float:goal[3], Float:speed=100.0);

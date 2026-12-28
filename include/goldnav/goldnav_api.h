@@ -121,10 +121,15 @@ enum GoldNavEvent {
 };
 enum GoldNavAnimation {
     GN_ANIM_IDLE, GN_ANIM_WALK, GN_ANIM_RUN, GN_ANIM_JUMP, GN_ANIM_FALL,
-    GN_ANIM_LAND, GN_ANIM_CLIMB, GN_ANIM_CROUCH, GN_ANIM_COUNT
+    GN_ANIM_LAND, GN_ANIM_CLIMB, GN_ANIM_CROUCH, GN_ANIM_LEFT, GN_ANIM_RIGHT, GN_ANIM_BACK, GN_ANIM_VAULT, GN_ANIM_SWIM, GN_ANIM_COUNT
 };
 typedef void (*GoldNavEventCallback)(int entity, int event, int other, float value);
 GOLDNAV_API void GoldNav_SetEventCallback(GoldNavEventCallback callback);
+GOLDNAV_API bool GoldNav_SmoothCrouch(edict_t* entity, float seconds);
+GOLDNAV_API bool GoldNav_AutoAnimation(edict_t* entity, bool enabled);
+GOLDNAV_API bool GoldNav_Strafe(edict_t* entity, edict_t* target);
+GOLDNAV_API bool GoldNav_Vault(edict_t* entity, const Vector* landing, float height, float speed);
+GOLDNAV_API bool GoldNav_SwimTo(edict_t* entity, const Vector* goal, float speed);
 GOLDNAV_API bool GoldNav_RetreatFrom(edict_t* ent, edict_t* threat, float distance, float speed, bool strict, int flags);
 GOLDNAV_API bool GoldNav_SeekCover(edict_t* ent, edict_t* target, float radius, float timeout, float speed, int flags);
 // Trusted server plugins only. Check admin rights before accepting client input.
