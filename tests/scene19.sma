@@ -60,12 +60,15 @@ public sample(){
  if(actor && !(tick%2)){
  new Float:p[3],Float:a[3],Float:m[3]
  pev(actor,pev_origin,p);pev(actor,pev_angles,a);pev(actor,pev_mins,m)
- server_print("QA %d %.1f %.1f %.1f %.1f %.1f %d",tick,p[0],p[1],p[2],m[2],a[1],pev(actor,pev_sequence))
- if(!is_user_connected(1))return
+ new Float:rate,Float:frame
+ pev(actor,pev_frame,frame)
+ pev(actor,pev_framerate,rate)
+ server_print("QA %d %.1f %.1f %.1f %.1f %.1f %d %.2f %.2f",tick,p[0],p[1],p[2],m[2],a[1],pev(actor,pev_sequence),rate,frame)
+ if(!is_user_connected(1)){if(tick==104)reset();return;}
  set_hudmessage(250,235,140,-1.0,0.12,0,0.0,0.25,0.0,0.0,3)
  show_hudmessage(1,"%s",label)
  }
- if(tick>=145)reset()
+ if(tick>=105)reset()
 }
 public scene(){
  if(tick==1){
@@ -100,11 +103,11 @@ public scene(){
  target=make(Float:{-320.0,1370.0,36.1})
  set_pev(target,pev_angles,Float:{0.0,-90.0,0.0})
  server_print("STRAFE %d",goldnav_strafe(actor,target))
- goldnav_move_to(actor,Float:{-440.0,1280.0,0.0},90.0,GOLDNAV_HULL_AUTO,GOLDNAV_MOVE_EXACT)
+ goldnav_move_to(actor,Float:{-440.0,1280.0,0.0},220.0,GOLDNAV_HULL_AUTO,GOLDNAV_MOVE_EXACT)
  }
- if(tick==96){
+ if(tick==82){
  destroy(target)
- copy(label,charsmax(label),"GoldNav 1.9   |   Vault over a 48 unit barrier")
+ copy(label,charsmax(label),"GoldNav 1.9   |   Jump arc / 48 unit barrier")
  server_print("OFF %d",goldnav_strafe(actor,0))
  set_pev(actor,pev_angles,Float:{0.0,0.0,0.0})
  obj=make(Float:{-330.0,1280.0,24.0})
@@ -114,6 +117,6 @@ public scene(){
  set_pev(obj,pev_rendercolor,Float:{220.0,90.0,0.0})
  set_pev(obj,pev_renderamt,12.0)
  engfunc(EngFunc_SetSize,obj,Float:{-16.0,-24.0,-24.0},Float:{16.0,24.0,24.0})
- server_print("VAULT %d",goldnav_vault(actor,Float:{-220.0,1280.0,0.0},80.0,110.0))
+ server_print("VAULT %d",goldnav_vault(actor,Float:{-220.0,1280.0,0.0},80.0,290.0))
  }
 }

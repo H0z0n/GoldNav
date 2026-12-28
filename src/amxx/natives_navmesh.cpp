@@ -34,6 +34,7 @@ struct GoldNavApi
     decltype(&GoldNav_Strafe) Strafe = nullptr;
     decltype(&GoldNav_Vault) Vault = nullptr;
     decltype(&GoldNav_SwimTo) SwimTo = nullptr;
+    decltype(&GoldNav_SyncGait) SyncGait = nullptr;
     decltype(&GoldNav_RetreatFrom) RetreatFrom = nullptr;
     decltype(&GoldNav_SeekCover) SeekCover = nullptr;
     decltype(&GoldNav_Editor) Editor = nullptr;
@@ -152,6 +153,7 @@ bool BindApi()
     ok = Resolve(api.Strafe, "GoldNav_Strafe") && ok;
     ok = Resolve(api.Vault, "GoldNav_Vault") && ok;
     ok = Resolve(api.SwimTo, "GoldNav_SwimTo") && ok;
+    ok = Resolve(api.SyncGait, "GoldNav_SyncGait") && ok;
     ok = Resolve(api.RetreatFrom, "GoldNav_RetreatFrom") && ok;
     ok = Resolve(api.SeekCover, "GoldNav_SeekCover") && ok;
     ok = Resolve(api.Editor,"GoldNav_Editor") && ok;
@@ -616,6 +618,12 @@ cell AMX_NATIVE_CALL NativeSwimTo(AMX* amx, cell* p)
     return g_api.SwimTo(g_api.EdictByIndex(p[1]), &goal, amx_ctof(p[3]));
 }
 
+cell AMX_NATIVE_CALL NativeSyncGait(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_sync_gait") || p[0] < 2 * int(sizeof(cell)) || (p[1] && !g_api.EdictByIndex(p[1]))) return 0;
+    return g_api.SyncGait(g_api.EdictByIndex(p[1]), p[2] != 0);
+}
+
 cell AMX_NATIVE_CALL NativeRetreatFrom(AMX* amx, cell* p)
 {
     if (!RequireApi(amx, "goldnav_retreat") || p[0] < 6 * int(sizeof(cell))) return 0;
@@ -652,6 +660,7 @@ AMX_NATIVE_INFO g_NavmeshNatives[] = {
     {"goldnav_strafe", NativeStrafe},
     {"goldnav_vault", NativeVault},
     {"goldnav_swim_to", NativeSwimTo},
+    {"goldnav_sync_gait", NativeSyncGait},
     {"goldnav_patrol", StartPatrol},
     {"goldnav_patrol_pause", PausePatrol},
     {"goldnav_set_acceleration", Acceleration},

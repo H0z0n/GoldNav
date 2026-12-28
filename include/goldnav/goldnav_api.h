@@ -130,6 +130,7 @@ GOLDNAV_API bool GoldNav_AutoAnimation(edict_t* entity, bool enabled);
 GOLDNAV_API bool GoldNav_Strafe(edict_t* entity, edict_t* target);
 GOLDNAV_API bool GoldNav_Vault(edict_t* entity, const Vector* landing, float height, float speed);
 GOLDNAV_API bool GoldNav_SwimTo(edict_t* entity, const Vector* goal, float speed);
+GOLDNAV_API bool GoldNav_SyncGait(edict_t* entity, bool enabled);
 GOLDNAV_API bool GoldNav_RetreatFrom(edict_t* ent, edict_t* threat, float distance, float speed, bool strict, int flags);
 GOLDNAV_API bool GoldNav_SeekCover(edict_t* ent, edict_t* target, float radius, float timeout, float speed, int flags);
 // Trusted server plugins only. Check admin rights before accepting client input.

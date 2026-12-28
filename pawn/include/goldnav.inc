@@ -626,8 +626,8 @@ native bool:goldnav_strafe(entity, target);
  *
  * @param entity NPC с границами ±16, ±16, ±36.
  * @param landing Координаты пола в пределах 256 юнитов.
- * @param height Предел подъёма в юнитах (8..160).
- * @param speed Скорость в юнитах/с (0..600, исключая 0).
+ * @param height Предел подъёма дуги в юнитах (8..160).
+ * @param speed Горизонтальная скорость в юнитах/с (0..600, исключая 0).
  * @return true при старте. Итог в goldnav_move_finished.
  */
 native bool:goldnav_vault(entity, const Float:landing[3], Float:height=80.0, Float:speed=160.0);
@@ -641,3 +641,11 @@ native bool:goldnav_vault(entity, const Float:landing[3], Float:height=80.0, Flo
  * @return true при старте. Итог в goldnav_move_finished.
  */
 native bool:goldnav_swim_to(entity, const Float:goal[3], Float:speed=100.0);
+
+/**
+ * Синхронизирует фазу шага с пройденным расстоянием, включая run_sequence.
+ * @param entity Индекс NPC. В модели нужна длина цикла linearmovement, иначе используется FPS.
+ * @param enabled true включает, false возвращает прежний темп. Для автоматически найденных слотов синхронизация включена при подборе.
+ * @return true при сохранении режима. Множитель rate=1.0 даёт один цикл на длину шага модели.
+ */
+native bool:goldnav_sync_gait(entity, bool:enabled=true);

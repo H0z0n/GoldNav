@@ -508,6 +508,7 @@ void GoldNavModule::SetRunSequence(edict_t* ent, int sequence)
             it->second.runFrame = 0;
         it->second.runSequence = sequence;
         it->second.runModel = ent->v.modelindex;
+        it->second.runStride = FromEngine(seq.linearmovement).Length();
         it->second.sequenceRate = seq.numframes > 1 ? 256.0f * seq.fps / (seq.numframes - 1) : 0;
     }
 }
@@ -544,10 +545,11 @@ bool GoldNavModule::SetAnimation(edict_t* ent, int slot, int sequence, const cha
     return true;
 }
 
-void GoldNavModule::Agent::Animate(edict_t* ent, bool running, int slot, float speed)
+void GoldNavModule::Agent::Animate(edict_t* ent, bool running, int slot, float speed, float travel)
 {
     const auto* params = GoldNavModule::Instance().ParamsOf(ent);
     Animation anim;
+    float advance = -1;
     const bool holdCrouch = !running && params && params->crouched &&
         params->animations[GN_ANIM_CROUCH].sequence >= 0;
     if (holdCrouch) slot = GN_ANIM_CROUCH;
@@ -564,13 +566,22 @@ void GoldNavModule::Agent::Animate(edict_t* ent, bool running, int slot, float s
     }
     if (params) anim = params->animations[slot];
     if (holdCrouch) anim.rate = 0;
-    if (running && (slot == GN_ANIM_WALK || slot == GN_ANIM_RUN || slot == GN_ANIM_CROUCH))
+    if (running && (slot==GN_ANIM_WALK || slot==GN_ANIM_RUN || slot==GN_ANIM_CROUCH ||
+                    slot==GN_ANIM_LEFT || slot==GN_ANIM_RIGHT || slot==GN_ANIM_BACK))
     {
-        if (params && anim.sequence < 0) anim = params->animations[GN_ANIM_RUN];
-        if (runSequence >= 0 && slot != GN_ANIM_CROUCH)
-            anim = {runSequence, runModel, sequenceRate, 1, 0};
-        if (anim.groundSpeed > 1)
-            anim.rate *= std::clamp(speed / anim.groundSpeed, 0.35f, 2.0f);
+        if (params && anim.sequence<0) { slot=GN_ANIM_RUN; anim=params->animations[slot]; }
+        const bool overrideRun = runSequence>=0 && (slot==GN_ANIM_WALK || slot==GN_ANIM_RUN);
+        if (overrideRun) anim={runSequence,runModel,sequenceRate,1,0};
+        const bool sync=params && (params->syncGait>0 || (params->syncGait<0 && params->automatic[slot]));
+        const float stride=overrideRun ? runStride : anim.fps>0 ? 256*anim.groundSpeed/anim.fps : 0;
+        if (sync && stride>0.01f && anim.fps>0)
+        {
+            advance=256*travel/stride*anim.rate;
+            const float dt=gpGlobals->frametime;
+            anim.rate=dt>0 ? advance/(anim.fps*dt) : 0;
+        }
+        else if (!sync && anim.groundSpeed>1)
+            anim.rate*=std::clamp(speed/anim.groundSpeed,0.35f,2.f);
     }
     if (anim.model != ent->v.modelindex || anim.sequence < 0)
     {
@@ -600,7 +611,7 @@ void GoldNavModule::Agent::Animate(edict_t* ent, bool running, int slot, float s
     else
     {
         const float dt = std::max(0.0f, gpGlobals->time - ent->v.animtime);
-        ent->v.frame = std::fmod(ent->v.frame + dt * anim.fps * anim.rate, 256.0f);
+        ent->v.frame = std::fmod(ent->v.frame + (advance>=0 ? advance : dt * anim.fps * anim.rate), 256.0f);
     }
     ent->v.framerate = anim.rate;
     ent->v.animtime = gpGlobals->time;
@@ -1966,7 +1977,7 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
         slot = GN_ANIM_LAND;
     else if ((ent->v.flags & FL_DUCKING) && params && params->animations[GN_ANIM_CROUCH].sequence >= 0)
         slot = GN_ANIM_CROUCH;
-    agent.Animate(ent, step.speed > 1 && step.result == FollowResult::Moving, slot, step.speed);
+    agent.Animate(ent, step.speed > 1 && step.result == FollowResult::Moving, slot, step.speed, Distance2D(feet,step.feet));
     agent.lastFeet = step.feet;
     agent.hasLastFeet = true;
 
@@ -2353,3 +2364,6 @@ bool GoldNav_Vault(edict_t* entity, const Vector* landing, float height, float s
 
 bool GoldNav_SwimTo(edict_t* entity, const Vector* goal, float speed)
 { return GoldNavModule::Instance().SwimTo(entity, goal, speed); }
+
+bool GoldNav_SyncGait(edict_t* entity, bool enabled)
+{ return GoldNavModule::Instance().SyncGait(entity, enabled); }

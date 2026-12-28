@@ -66,6 +66,7 @@ public:
     bool Strafe(edict_t* entity, edict_t* target);
     bool Vault(edict_t* entity, const Vector* landing, float height, float speed);
     bool SwimTo(edict_t* entity, const Vector* goal, float speed);
+    bool SyncGait(edict_t* entity, bool enabled);
     bool RetreatFrom(edict_t* ent, edict_t* threat, float distance, float speed, bool strict, int flags);
     bool SeekCover(edict_t* ent, edict_t* target, float radius, float timeout, float speed, int flags);
     bool JoinFormation(edict_t* ent, edict_t* leader, int shape, int role, float spacing, float speed, int flags);
@@ -144,13 +145,13 @@ private:
         int runSequence = -1;
         float passageDeadline = 0, passageRetry = 0;
         bool replanOnLanding = false;
-        float sequenceRate = 0;
+        float sequenceRate = 0, runStride = 0;
         float runFrame = 0;
         int previousSequence = -1;
         int runModel = 0;
         int savedSequence = -1;
         float savedRate = 0, savedFrame = 0;
-        void Animate(edict_t* ent, bool running, int slot = GN_ANIM_IDLE, float speed = 0);
+        void Animate(edict_t* ent, bool running, int slot = GN_ANIM_IDLE, float speed = 0, float travel = 0);
         int playing = -1;
         FollowState follow;
         MoverState mover;
@@ -172,6 +173,7 @@ private:
         int serial = 0;
         float seconds = 0, blend = 0;
         int face = 0, faceSerial = 0;
+        int syncGait = -1;
         bool automatic[GN_ANIM_COUNT]{};
         bool autoCrouch = false, crouched = false;
         Vector originalMins, originalMaxs;

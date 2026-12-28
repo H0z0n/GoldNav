@@ -10,7 +10,13 @@ its way.
 The navigation grid is built automatically when a map starts (a fraction of a second to a
 couple of seconds). No waypoint files to prepare.
 
-Version: **1.9.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+Version: **1.9.1-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+
+## 1.9.1-dev
+
+Vault now sweeps a parabolic jump arc and emits jump and landing events. Speed sets horizontal units per second. Blocked arcs are rejected. Auto animation uses distance-synchronized run (goldnav_sync_gait) for the standard CS player rig to avoid the walk T-pose.
+
+[GitHub](https://github.com/H0z0n/GoldNav/releases/tag/v1.9.1-dev)
 
 ## 1.9.0-dev
 
