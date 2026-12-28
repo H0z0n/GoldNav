@@ -169,6 +169,13 @@ forward goldnav_retreat_result(entity, bool:success);
 native bool:goldnav_seek_cover(entity, threat, Float:radius = 384.0, Float:timeout = 8.0, Float:speed = 200.0, flags = 0);
 forward goldnav_cover_result(entity, bool:success);
 
+#define GOLDNAV_COLUMN 1
+#define GOLDNAV_LINE 2
+#define GOLDNAV_WEDGE 3
+#define GOLDNAV_ESCORT 4
+native bool:goldnav_formation(entity, leader, shape, role = 0, Float:spacing = 64.0, Float:speed = 200.0, flags = 0);
+forward goldnav_formation_compact(entity, bool:compact);
+
 #define GOLDNAV_PATROL_ONCE 0
 #define GOLDNAV_PATROL_LOOP 1
 #define GOLDNAV_PATROL_PINGPONG 2

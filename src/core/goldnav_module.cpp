@@ -632,8 +632,78 @@ bool GoldNavModule::SurroundEntity(edict_t* ent, edict_t* target, float radius, 
     return true;
 }
 
+bool GoldNavModule::JoinFormation(edict_t* ent, edict_t* leader, int shape, int role,
+                                  float spacing, float speed, int flags)
+{
+    if (shape < 1 || shape > 4 || role < 0 || role > 255 || !(spacing >= 36 && spacing <= 256) ||
+        !FollowEntity(ent,leader,speed,6,flags | GOLDNAV_MOVE_EXACT)) return false;
+    auto& f = m_agents.at(ENTINDEX(ent)).formation;
+    f.shape = shape;
+    f.role = role;
+    f.spacing = spacing;
+    return true;
+}
+
+void GoldNavModule::UpdateFormations()
+{
+    std::unordered_map<int,std::vector<int>> groups;
+    for (int id : m_updateOrder)
+    {
+        auto& a = m_agents.at(id);
+        if (!a.formation.shape || !a.target || a.removeRequested) continue;
+        auto* e = GoldNav_EdictByIndex(id);
+        auto* leader = GoldNav_EdictByIndex(a.target);
+        if (IsValidEntity(e) && e->serialnumber == a.serial && IsValidEntity(leader) &&
+            leader->serialnumber == a.targetSerial) groups[a.target].push_back(id);
+    }
+    for (auto& group : groups)
+    {
+        auto* leader = GoldNav_EdictByIndex(group.first);
+        const Vec3 center = FromEngine(leader->v.origin) + ComputeEntityHull(leader).feetOffset;
+        const float yaw = leader->v.angles.y * 0.01745329252f;
+        auto& ids = group.second;
+        std::stable_sort(ids.begin(),ids.end(),[this](int a,int b) {
+            return m_agents.at(a).formation.role < m_agents.at(b).formation.role;
+        });
+        bool narrow = false;
+        int rank = 0;
+        for (int id : ids)
+        {
+            auto& a = m_agents.at(id);
+            auto& f = a.formation;
+            f.rank = rank++;
+            f.Record(center);
+            if (f.shape == 1) continue;
+            const auto hull = ComputeEntityHull(GoldNav_EdictByIndex(id)).hull;
+            Vec3 desired = center + f.Offset(yaw);
+            HullTrace trace;
+            m_navWorld.TraceHull(center+Vec3(0,0,1),desired+Vec3(0,0,1),hull,trace);
+            Vec3 floor;
+            if (!trace.Clear() || !DropToFloor(m_navWorld,desired+Vec3(0,0,18),hull,54,ProbeConfig(),floor) ||
+                m_risks.Cost(center,floor) < 0)
+                narrow = true;
+            else a.slotOffset = floor - center;
+        }
+        for (int id : ids)
+        {
+            auto& a = m_agents.at(id);
+            auto& f = a.formation;
+            if (narrow) f.narrowUntil = gpGlobals->time + 0.6f;
+            bool compact = f.shape != 1 && gpGlobals->time < f.narrowUntil;
+            if (compact != f.compact)
+            {
+                Emit(id,a,GN_FORMATION_COMPACT,compact);
+                f.compact = compact;
+                a.refresh = 0;
+            }
+            if (compact || f.shape == 1) a.slotOffset = f.Column(center,yaw)-center;
+        }
+    }
+}
+
 void GoldNavModule::UpdateCrowd()
 {
+    UpdateFormations();
     // Snapshot positions before moving anyone. Stable ordering also resolves ties in doorways.
     std::vector<CrowdBody> bodies;
     std::unordered_map<int,std::vector<size_t>> groups;
@@ -649,7 +719,7 @@ void GoldNavModule::UpdateCrowd()
         if (!IsValidEntity(ent) || ent->serialnumber != a.serial) continue;
         const auto* p = ParamsOf(ent);
         const auto hull = ComputeEntityHull(ent);
-        const bool avoid = p && p->avoidance >= 0 ? p->avoidance != 0 : a.radius > 0;
+        const bool avoid = p && p->avoidance >= 0 ? p->avoidance != 0 : (a.radius > 0 || a.formation.shape);
         if (a.radius > 0) groups[a.target].push_back(bodies.size());
         if (a.ladder) ladderOwner[a.ladder] = id;
         bodies.push_back({id, FromEngine(ent->v.origin)+hull.feetOffset, a.velocity,
@@ -789,7 +859,7 @@ bool GoldNavModule::UpdateTarget(int id, edict_t* ent, Agent& a, const Vec3& fee
         a.Animate(ent,false);
         return false;
     }
-    const Vec3 pos = center + (a.radius > 0 ? a.slotOffset : Vec3());
+    const Vec3 pos = center + (a.radius > 0 || a.formation.shape ? a.slotOffset : Vec3());
     const float dist = Distance(feet, pos);
     // Match the leader instead of repeatedly stopping and accelerating at the radius.
     a.pursuitSpeed = a.speed;
@@ -1025,6 +1095,7 @@ bool GoldNavModule::MoveEntityTo(edict_t* ent, const Vec3& goal, float speed, in
             it->second.follow.Action(it->second.follow.currentIndex) != Traversal::Walk)
         {
             Agent& current = it->second;
+            current.formation = Formation();
             current.tactic = Tactic();
             current.retreat = Retreat();
             current.patrol = Patrol();
@@ -1186,6 +1257,28 @@ void GoldNavModule::FinishAgent(int entIndex, edict_t* ent, Agent& agent, int st
         auto& t = agent.tactic;
         if (state == GOLDNAV_STATE_ARRIVED && ent)
         {
+            auto* enemy = GoldNav_EdictByIndex(t.target);
+            const auto hull = ComputeEntityHull(ent);
+            const Vec3 feet = FromEngine(ent->v.origin) + hull.feetOffset;
+            if (IsValidEntity(enemy) && enemy->serialnumber == t.serial)
+            {
+                t.center = FromEngine(enemy->v.origin) + ComputeEntityHull(enemy).feetOffset;
+                t.eye = t.center + Vec3(0,0,0.9f*(enemy->v.maxs.z-enemy->v.mins.z));
+                if (!IsCovered(m_navWorld,t.eye,feet,GetHullDef(hull.hull).height))
+                {
+                    t.Reset();
+                    agent.state = GOLDNAV_STATE_PENDING;
+                    return;
+                }
+            }
+            else
+            {
+                Emit(entIndex,agent,GN_COVER_RESULT,0);
+                agent.tactic = Tactic();
+                agent.state = GOLDNAV_STATE_FAILED;
+                Emit(entIndex,agent,-1,agent.state);
+                return;
+            }
             t.holding = true;
             t.checkAt = 0;
             agent.state = GOLDNAV_STATE_MOVING;
@@ -1269,12 +1362,13 @@ void GoldNavModule::PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& 
     if (tactic.target && !tactic.chosen)
     {
         const float height = std::max(1.f,GetHullDef(hull.hull).height);
-        const Vec3 candidate = tactic.Candidate(tactic.sample++);
+        const Vec3 candidate = tactic.Candidate(tactic.sample);
+        ++tactic.sample;
         auto node = layer.grid.FindNearestNode(candidate,VariantOfHull(planHull),64,2);
         if (node != kInvalidNodeId)
         {
             Vec3 pos = layer.grid.Node(node).pos;
-            if (Distance(pos,feet) <= tactic.radius && IsCovered(m_navWorld,tactic.eye,pos,height))
+            if ((Distance(pos,feet) <= tactic.radius && IsCovered(m_navWorld,tactic.eye,pos,height)))
             {
                 config.allowPartial = false;
                 ++m_paths;
@@ -1434,8 +1528,9 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
             t.checkAt = now + 0.2f;
             Vec3 center = FromEngine(enemy->v.origin) + ComputeEntityHull(enemy).feetOffset;
             Vec3 eye = center + Vec3(0,0,0.9f*(enemy->v.maxs.z-enemy->v.mins.z));
-            if (t.chosen && (!IsCovered(m_navWorld,eye,t.holding ? feet : t.goal,GetHullDef(hull.hull).height)
-                || m_risks.Cost(t.goal,t.goal) < 0))
+            t.center = center;
+            bool invalid = !IsCovered(m_navWorld,eye,t.holding ? feet : t.goal,GetHullDef(hull.hull).height);
+            if (t.chosen && (invalid || m_risks.Cost(t.goal,t.goal) < 0))
             {
                 if (t.holding) t.deadline = now + t.timeout;
                 t.Reset();
@@ -1445,10 +1540,9 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
                 agent.startSeeded = agent.goalSeeded = false;
             }
             if (!t.sample) t.origin = feet;
-            t.center = center;
             t.eye = eye;
         }
-        if (t.holding) return;
+        if (t.holding) { agent.state = GOLDNAV_STATE_MOVING; return; }
     }
     if (agent.retreat.threat && !agent.airborne &&
         agent.follow.Action(agent.follow.currentIndex) == Traversal::Walk)
@@ -1901,6 +1995,9 @@ bool GoldNav_RetreatFrom(edict_t* ent, edict_t* threat, float distance, float sp
 
 bool GoldNav_SeekCover(edict_t* ent, edict_t* target, float radius, float timeout, float speed, int flags)
 { return GoldNavModule::Instance().SeekCover(ent, target, radius, timeout, speed, flags); }
+
+bool GoldNav_JoinFormation(edict_t* ent, edict_t* leader, int shape, int role, float spacing, float speed, int flags)
+{ return GoldNavModule::Instance().JoinFormation(ent, leader, shape, role, spacing, speed, flags); }
 
 bool GoldNav_PatrolStart(edict_t* e, const Vector* points, const float* waits, int count, float speed, int mode, int flags)
 { return GoldNavModule::Instance().PatrolStart(e,points,waits,count,speed,mode,flags); }

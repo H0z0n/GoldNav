@@ -14,6 +14,7 @@
 #include "navmesh/nav_path_planner.h"
 #include "pathfollower/path_follower.h"
 #include "pathfollower/patrol.h"
+#include "pathfollower/formation.h"
 #include "navmesh/retreat.h"
 #include "navmesh/tactics.h"
 #include "metamod/engine_collision_world.h"
@@ -54,6 +55,7 @@ public:
     void SetEventCallback(GoldNavEventCallback callback) { m_event = callback; }
     bool RetreatFrom(edict_t* ent, edict_t* threat, float distance, float speed, bool strict, int flags);
     bool SeekCover(edict_t* ent, edict_t* target, float radius, float timeout, float speed, int flags);
+    bool JoinFormation(edict_t* ent, edict_t* leader, int shape, int role, float spacing, float speed, int flags);
     bool PatrolStart(edict_t*, const Vector*, const float*, int, float, int, int);
     bool PatrolPause(edict_t*, bool);
     bool SetAcceleration(edict_t*, float, float);
@@ -94,6 +96,7 @@ private:
     {
         int serial = 0; // edict_t::serialnumber на момент запроса: защита от переиспользования слота
         int state = GOLDNAV_STATE_IDLE;
+        Formation formation;
         Tactic tactic;
         Retreat retreat;
         Patrol patrol;
@@ -165,6 +168,7 @@ private:
     };
 
     void UpdatePosture(edict_t*, Agent*, bool walking);
+    void UpdateFormations();
     void UpdateCrowd();
     void Emit(int id, const Agent&, int event, int other = 0, float value = 0);
     bool UpdateTarget(int id, edict_t*, Agent&, const Vec3&, float);

@@ -1,5 +1,6 @@
 // Обновление 1.1: динамические препятствия, прыжки, плавность.
 #include "micro_test.h"
+#include "pathfollower/formation.h"
 #include "navmesh/tactics.h"
 #include "navmesh/retreat.h"
 #include "pathfollower/patrol.h"
@@ -512,8 +513,31 @@ static void Test_Cover()
     GN_CHECK(!IsCovered(world,t.eye,end,72));
 }
 
+static void Test_Formation()
+{
+    Formation f;
+    f.spacing = 64;
+    f.shape = 1;
+    GN_CHECK(f.Offset(0).x == -64);
+    f.shape = 2;
+    GN_CHECK(f.Offset(0).y == 64);
+    f.rank = 1;
+    GN_CHECK(f.Offset(0).y == -64);
+    f.shape = 3;
+    GN_CHECK(f.Offset(0).x == -64 && f.Offset(0).y == -64);
+    f.shape = 4;
+    GN_CHECK(f.Offset(0).x == 64);
+    f.Record(Vec3(0,0,0));
+    f.Record(Vec3(80,0,0));
+    f.Record(Vec3(80,80,0));
+    GN_CHECK(Distance(f.Column(Vec3(80,80,0),0),Vec3(32,0,0)) < 0.01f);
+    f.Record(Vec3(800,0,0));
+    GN_CHECK(f.trail.size() == 1);
+}
+
 static void RunAllTests()
 {
+    GN_RUN(Test_Formation);
     GN_RUN(Test_Cover);
     GN_RUN(Test_Retreat);
     GN_RUN(Test_Patrol);
