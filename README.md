@@ -10,7 +10,11 @@ its way.
 The navigation grid is built automatically when a map starts (a fraction of a second to a
 couple of seconds). No waypoint files to prepare.
 
-Version: **1.6.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+Version: **1.7.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+
+## What's new in 1.7
+
+A bounded route cache, BSP-specific disk cache and priority scheduling reduce repeated planning work. See [commands and limits](docs/debug_commands.md). The optional [stress plugin](pawn/examples/goldnav_stress.sma) is for isolated local de_dust2 tests only. Dense opposing traffic can still block routes.
 
 ## What's new in 1.6
 
@@ -37,7 +41,7 @@ Enable [goldnav_lab.amxx](dist/common/addons/amxmodx/plugins/goldnav_lab.amxx) o
 
 Update both the Metamod and AMXX modules along with `goldnav.inc`. All 10 automated tests passed on Windows and Linux. All five scenes were tested on a local Windows HLDS server.
 
-[Download for Windows and Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.6.0-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
+[Download for Windows and Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.7.0-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
 
 ## What's new in 1.2
 

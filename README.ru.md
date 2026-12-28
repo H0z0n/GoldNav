@@ -10,7 +10,11 @@ AMXX-натусы: любая entity (кроме игроков) идёт в у�
 Навигационная сетка строится сама при старте карты (доли секунды – пара секунд), никаких
 файлов waypoint-ов готовить не нужно.
 
-Версия: **1.6.0-dev** · Автор: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+Версия: **1.7.0-dev** · Автор: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+
+## Что нового в 1.7
+
+Кэш маршрутов, сохранение сетки для конкретной BSP и обработка запросов по приоритету. См. [команды и ограничения](docs/debug_commands.md). [Нагрузочный плагин](pawn/examples/goldnav_stress.sma) предназначен только для изолированной локальной de_dust2. Плотные встречные потоки всё ещё могут заблокировать проход.
 
 ## Что нового в 1.6
 
@@ -37,7 +41,7 @@ NPC обходят временные зоны риска и реагируют 
 
 Обновите модули Metamod и AMXX вместе с `goldnav.inc`. Все 10 автоматических тестов прошли на Windows и Linux. Пять сцен проверены на локальном HLDS под Windows.
 
-[Скачать для Windows и Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.6.0-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
+[Скачать для Windows и Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.7.0-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
 
 ## Что нового в 1.2
 
