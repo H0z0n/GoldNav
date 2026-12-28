@@ -55,3 +55,5 @@ build/bench-16-200.log: 6/200 за 20 с, p50/95/99 модуля 12.18/15.48/23.
 7.2 сериализация CTest 10/10, подключены cvar goldnav_disk_cache, goldnav_cache_clear/info и обход чтения при goldnav_rebuild. Проверка Windows и двух запусков HLDS.
 На реальной de_dust2 одна связь без разрешённых вариантов сохраняла target. Декодер отклонил файл. Нормализую отсутствующие связи перед записью и повторяю проверку.
 7.2 Windows 10/10. build/cache17-1.log generation 580.19 ms, build/cache17-2.log loaded 12.50 ms, 30137 узлов. Время слоя без BSP CRC и процесса. Далее 7.3 бюджет и очередь.
+7.3 path_budget.h, core, API, admin_commands, test_dynamic. Приоритет pending с учётом времени, мягкий бюджет между поисками. Версия 1.7.0-dev. Windows build.
+7.3 Windows 10/10. 7.4 прогоны build/bench.ps1 17 100 и 17 200; сравнить с 16 и проверить cache/queue.

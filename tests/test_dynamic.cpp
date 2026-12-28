@@ -1,5 +1,6 @@
 // Обновление 1.1: динамические препятствия, прыжки, плавность.
 #include "micro_test.h"
+#include "navmesh/path_budget.h"
 #include "navmesh/disk_cache.h"
 #include <cstdio>
 #include "navmesh/route_cache.h"
@@ -601,8 +602,23 @@ static void Test_DiskCache()
     std::remove(file);
 }
 
+static void Test_PathBudget()
+{
+    PathBudget q;
+    q.Begin(1);
+    double stamp = -1;
+    GN_CHECK(q.Admit(stamp,0));
+    q.Charge(1.2,1);
+    GN_CHECK(!q.Admit(stamp,1) && !q.Admit(stamp,2) && stamp==1);
+    GN_CHECK(q.Priority(0,false,stamp,1300)>q.Priority(100,true,-1,1300));
+    q.Begin(1);
+    GN_CHECK(q.Admit(stamp,20) && q.longest==19 && stamp<0);
+    GN_CHECK(q.peak==1.2 && q.paths==1);
+}
+
 static void RunAllTests()
 {
+    GN_RUN(Test_PathBudget);
     GN_RUN(Test_DiskCache);
     GN_RUN(Test_RouteCache);
     GN_RUN(Test_Formation);

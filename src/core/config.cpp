@@ -9,6 +9,7 @@ namespace goldnav {
 namespace {
 // cvar_t::string — это `char*` (не `const char*`) в HLSDK, поэтому литералы
 // приводим явно — стандартная для GoldSource-кодовой базы идиома.
+cvar_t gPathBudget = { "goldnav_path_budget_ms", (char*)"2", FCVAR_SERVER, 0.0f, nullptr };
 cvar_t gDiskCache = { "goldnav_disk_cache", (char*)"1", FCVAR_SERVER, 0.0f, nullptr };
 cvar_t gRouteCache = { "goldnav_route_cache", (char*)"128", FCVAR_SERVER, 0.0f, nullptr };
 cvar_t gCvarCellSize        = { "goldnav_cell_size", (char*)"16", FCVAR_SERVER, 0.0f, nullptr };
@@ -21,6 +22,7 @@ cvar_t gCvarDebug           = { "goldnav_debug", (char*)"0", FCVAR_SERVER, 0.0f,
 
 void RegisterConfigCvars()
 {
+    CVAR_REGISTER(&gPathBudget);
     CVAR_REGISTER(&gDiskCache);
     CVAR_REGISTER(&gRouteCache);
     CVAR_REGISTER(&gCvarCellSize);
@@ -29,6 +31,12 @@ void RegisterConfigCvars()
     CVAR_REGISTER(&gCvarMaxJump);
     CVAR_REGISTER(&gCvarDynamic);
     CVAR_REGISTER(&gCvarDebug);
+}
+
+double ConfigPathBudget()
+{
+    float n = CVAR_GET_FLOAT("goldnav_path_budget_ms");
+    return n > 0 ? (n > 50 ? 50 : n) : 0;
 }
 
 bool ConfigDiskCache() { return CVAR_GET_FLOAT("goldnav_disk_cache") != 0; }

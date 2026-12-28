@@ -19,6 +19,7 @@
 #include "navmesh/retreat.h"
 #include "navmesh/tactics.h"
 #include "navmesh/route_cache.h"
+#include "navmesh/path_budget.h"
 #include "metamod/engine_collision_world.h"
 #include "metamod/obstacle_tracker.h"
 #include "navmesh/obstacle_set.h"
@@ -78,6 +79,7 @@ public:
     void SetEntityJumpHeight(edict_t* ent, float height);
     void SetEntityMaxDrop(edict_t* ent, float height);
 
+    const PathBudget& Budget() const { return m_budget; }
     const RouteCache& Routes() const { return m_routes; }
     size_t ObstacleCount() const { return m_obstacles.Count(); }
     size_t TrackedObjectCount() const { return m_tracker.TrackedCount(); }
@@ -106,6 +108,7 @@ private:
         Formation formation;
         Tactic tactic;
         Retreat retreat;
+        double queuedAt = -1, rank = -1;
         Patrol patrol;
         Vec3 goal;
         float speed = 0.0f;
@@ -158,7 +161,7 @@ private:
         bool autoCrouch = false, crouched = false;
         Vector originalMins, originalMaxs;
         Animation animations[GN_ANIM_COUNT];
-        int avoidance = -1, priority = 0;
+        int avoidance = -1, priority = 0, pathPriority = 50;
         float acceleration = 0, braking = 0;
         float space = 36;
         float jumpLength = 0;
@@ -198,6 +201,7 @@ private:
     void InvalidateRegion(const DirtyBox& box);
     void UpdateDynamicObjects();
     void UpdateAgent(int entIndex, Agent& agent, float frameTime);
+    void TryPlan(edict_t*, Agent&, const EntityHullInfo&);
     void PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& hull);
     void FinishAgent(int entIndex, edict_t* ent, Agent& agent, int state);
 
@@ -213,6 +217,7 @@ private:
     RiskZones m_risks;
     bool m_navChanged = false;
     std::unordered_map<int, EntityParams> m_params;   // ключ — ENTINDEX
+    PathBudget m_budget;
     RouteCache m_routes;
     PlanResult PlanCached(const NavGrid&, const RouteKey&, const PlanConfig&);
     NavPathPlanner m_planner;

@@ -602,6 +602,7 @@ AMX_NATIVE_INFO g_NavmeshNatives[] = {
     {"goldnav_remove_risk", RemoveRisk},
     { "goldnav_set_avoidance", CrowdOption<0> },
     { "goldnav_set_personal_space", CrowdOption<1> },
+    { "goldnav_set_path_priority", CrowdOption<3> },
     { "goldnav_set_avoidance_priority", CrowdOption<2> },
     { "goldnav_surround_entity", Surround },
     { "goldnav_follow_entity", Follow },

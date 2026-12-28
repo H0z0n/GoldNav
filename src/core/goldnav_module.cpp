@@ -238,6 +238,8 @@ void GoldNavModule::TickGeneration()
 
 void GoldNavModule::OnServerActivate()
 {
+    m_budget = PathBudget();
+    m_budget.start = PlatformNowMs();
     m_paths = m_frames = 0;
     m_frameMs = 0;
     m_agents.clear();
@@ -697,6 +699,7 @@ bool GoldNavModule::SetCrowdOption(edict_t* ent, int option, float value)
     auto& p = *ParamsFor(ent);
     if (option == 0) p.avoidance = value != 0;
     else if (option == 1 && value >= 0 && value <= 256) p.space = value;
+    else if (option == 3 && value >= 0 && value <= 100) p.pathPriority = int(value);
     else if (option == 2 && value >= 0 && value <= 100) p.priority = int(value);
     else return false;
     return true;
@@ -1166,7 +1169,9 @@ GoldNavModule::Agent* GoldNavModule::BeginAgent(edict_t* ent, int& outIndex)
     if (agent.serial == ent->serialnumber) agent.Animate(ent, false);
     const int previous = continuing && agent.runModel == ent->v.modelindex ? agent.runSequence : -1;
     const float phase = agent.runFrame;
+    const double queued = agent.serial == ent->serialnumber && agent.state == GOLDNAV_STATE_PENDING ? agent.queuedAt : -1;
     agent = Agent();
+    agent.queuedAt = queued;
     agent.request = ++m_request;
     agent.previousSequence = previous;
     agent.runFrame = phase;
@@ -1418,6 +1423,19 @@ void GoldNavModule::FinishAgent(int entIndex, edict_t* ent, Agent& agent, int st
         return;
     }
     Emit(entIndex, agent, -1, state);
+}
+
+void GoldNavModule::TryPlan(edict_t* ent, Agent& agent, const EntityHullInfo& hull)
+{
+    const double start = PlatformNowMs();
+    if (!m_budget.Admit(agent.queuedAt,start))
+    {
+        agent.velocity = Vec3();
+        return;
+    }
+    const int before = m_paths;
+    PlanAgent(ent,agent,hull);
+    m_budget.Charge(PlatformNowMs()-start,static_cast<unsigned>(m_paths-before));
 }
 
 void GoldNavModule::PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& hull)
@@ -1722,7 +1740,7 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
             return;
         }
 
-        if (gpGlobals->time >= agent.passageRetry) PlanAgent(ent, agent, hull);
+        if (gpGlobals->time >= agent.passageRetry) TryPlan(ent, agent, hull);
         if (agent.state != GOLDNAV_STATE_MOVING)
         {
             agent.Animate(ent, false);
@@ -1889,7 +1907,7 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
             else
             {
                 agent.state = GOLDNAV_STATE_PENDING;
-                PlanAgent(ent, agent, hull);
+                TryPlan(ent, agent, hull);
             }
             break;
     }
@@ -1912,6 +1930,7 @@ void GoldNavModule::OnStartFrame(float frameTime)
     }
 
     const double tick = PlatformNowMs();
+    m_budget.Begin(ConfigPathBudget());
     if (gpGlobals && m_risks.Expire(gpGlobals->time)) { m_routes.Clear(); m_navChanged = true; }
     for (auto& pair : m_params)
     {
@@ -1953,6 +1972,16 @@ void GoldNavModule::OnStartFrame(float frameTime)
 
         std::sort(m_updateOrder.begin(),m_updateOrder.end());
         UpdateCrowd();
+        for (int id : m_updateOrder)
+        {
+            auto& a = m_agents.at(id);
+            auto p = m_params.find(id);
+            int base = p!=m_params.end() && p->second.serial==a.serial ? p->second.pathPriority : 50;
+            a.rank = a.state == GOLDNAV_STATE_PENDING ? PathBudget::Priority(base,a.target!=0,a.queuedAt,tick) : -1;
+        }
+        std::stable_sort(m_updateOrder.begin(),m_updateOrder.end(),[this](int x,int y) {
+            return m_agents.at(x).rank > m_agents.at(y).rank;
+        });
         m_updating = true;
         for (int entIndex : m_updateOrder)
         {

@@ -187,6 +187,7 @@ native bool:goldnav_set_acceleration(entity, Float:acceleration, Float:braking);
 native bool:goldnav_set_auto_crouch(entity, bool:enabled);
 native bool:goldnav_set_avoidance(entity, bool:enabled);
 native bool:goldnav_set_personal_space(entity, Float:distance);
+native bool:goldnav_set_path_priority(entity, priority);
 native bool:goldnav_set_avoidance_priority(entity, priority);
 native bool:goldnav_surround_entity(entity, target, Float:radius = 80.0, Float:speed = 200.0, flags = 0);
 native bool:goldnav_follow_entity(entity, target, Float:speed = 200.0, Float:stop_distance = 48.0, flags = 0);

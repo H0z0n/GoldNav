@@ -13,6 +13,7 @@
 #include "core/goldnav_module.h"
 #include "core/logger.h"
 #include "core/config.h"
+#include "platform/platform_time.h"
 
 namespace goldnav {
 
@@ -49,6 +50,10 @@ void Cmd_GoldNavStatus()
 
     Print("  disk cache: enabled=%d bsp=%08x medium_loaded=%d\n", ConfigDiskCache(),module.MapChecksum(),
           module.Layer(NavLayer::Medium).loaded);
+    const auto& q = module.Budget();
+    double elapsed = PlatformNowMs()-q.start;
+    Print("  queue: deferred=%u peak=%u wait_ms=%.3f max_wait_ms=%.3f paths_s=%.2f spent_ms=%.3f peak_ms=%.3f total_ms=%.2f\n",
+          q.deferred,q.maximum,q.jobs?q.wait/q.jobs:0,q.longest,elapsed>0?q.paths*1000./elapsed:0,q.spent,q.peak,q.total);
     const auto& routes = module.Routes();
     Print("  route cache: %u hits=%u misses=%u invalidations=%u\n",
           static_cast<unsigned>(routes.Size()),routes.hits,routes.misses,routes.invalidations);

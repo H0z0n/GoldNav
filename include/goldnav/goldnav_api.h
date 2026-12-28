@@ -132,6 +132,7 @@ GOLDNAV_API bool GoldNav_PatrolStart(edict_t*, const Vector* points, const float
 GOLDNAV_API bool GoldNav_PatrolPause(edict_t*, bool paused);
 GOLDNAV_API bool GoldNav_SetAcceleration(edict_t*, float acceleration, float braking);
 GOLDNAV_API bool GoldNav_SetAutoCrouch(edict_t*, bool enabled);
+// Option 3 sets path request priority (0..100, default 50).
 GOLDNAV_API bool GoldNav_SetCrowdOption(edict_t*, int option, float value);
 GOLDNAV_API bool GoldNav_SurroundEntity(edict_t*, edict_t*, float radius, float speed, int flags);
 GOLDNAV_API bool GoldNav_FollowEntity(edict_t* entity, edict_t* target, float speed, float distance, int flags);
