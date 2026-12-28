@@ -45,3 +45,7 @@ Windows 10/10, Pawn 6/6, HLDS PID 17560 остановлен. build/GoldNav-1.5.
 Запуск pawn/examples/goldnav_tactics.sma, gn_tactics на de_dust2. PID build/lab16.pid.
 После правки Windows 10/10 и Pawn 7/7. Пересобираю Linux -j 1.
 1.6 опубликован https://github.com/H0z0n/GoldNav/releases/tag/v1.6.0-dev тег = main, подтверждены оба digest. От этой базы release/1.7. Далее 7.1 сравнение и кэш маршрутов, 7.2 диск, 7.3 бюджет, 7.4 нагрузка.
+Сначала фиксирую базовую нагрузку версии 1.6 до изменения DLL. pawn/examples/goldnav_stress.sma и build/bench.ps1, HLDS loopback de_dust2, 20 игровых секунд при sys_ticrate 100, 100/200 SOLID_BBOX. Среднее время модуля и распределение оценены разностью накопленной статистики в FM_StartFrame.
+Baseline 1.6 100 NPC: build/bench-16-100.log. Изначально не хватило мест для 200 (162), расширен поиск точек на T spawn после первых 400 проб, первые 100 не изменены. Закрыт PID 22820 и исправлен finally bench.ps1.
+Для 200 NPC оценка p50/p95/p99 упёрлась в верхний предел 10 мс. Расширил до 50 мс и повторяю baseline только 200. Первый лог build/bench-16-200-capped.log.
+build/bench-16-200.log: 6/200 за 20 с, p50/95/99 модуля 12.18/15.48/23.43 мс, 91.18 MiB. Лимит edicts 1845, старт 93. Базовые процессы закрыты. Следом 7.1.
