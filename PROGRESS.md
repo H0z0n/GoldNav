@@ -8,8 +8,8 @@
 - [x] 4.4 Ускорение, торможение и поворот
 - [x] 5.1 Патруль
 - [x] 5.2 Отступление
-- [ ] 6.1 Укрытия
-- [ ] 6.2 Строй
+- [x] 6.1 Укрытия
+- [x] 6.2 Строй
 - [ ] 7.1 Кэш путей
 - [ ] 7.2 Дисковый кэш карты
 - [ ] 7.3 Бюджет и приоритеты
@@ -42,3 +42,5 @@ Windows 10/10, Pawn 6/6, HLDS PID 17560 остановлен. build/GoldNav-1.5.
 Повтор Linux -j 1 успешен, 10/10, build/linux15retry.log. file i386, readelf libc/libm/libdl/ld-linux GLIBC до 2.17, nm -D новые функции, Meta_Attach и AMXX_Attach. README RU/EN, dist, python build/package15.py, 15 файлов в каждом ZIP, CRC и побайтовая сверка. Видео нет, локальный HLDS без клиента. Далее сверка с коммитом и публикация 1.5.
 6.1 src/navmesh/tactics.h, core, API, tests/test_dynamic. Сборка и тест Windows.
 6.1 CTest Windows 10/10, Test_Cover проверяет низкие/высокие ящики, недоступный путь и удаление. Далее общий HLDS.
+Запуск pawn/examples/goldnav_tactics.sma, gn_tactics на de_dust2. PID build/lab16.pid.
+После правки Windows 10/10 и Pawn 7/7. Пересобираю Linux -j 1.

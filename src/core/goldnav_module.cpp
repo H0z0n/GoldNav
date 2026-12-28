@@ -676,13 +676,16 @@ void GoldNavModule::UpdateFormations()
             if (f.shape == 1) continue;
             const auto hull = ComputeEntityHull(GoldNav_EdictByIndex(id)).hull;
             Vec3 desired = center + f.Offset(yaw);
-            HullTrace trace;
-            m_navWorld.TraceHull(center+Vec3(0,0,1),desired+Vec3(0,0,1),hull,trace);
-            Vec3 floor;
-            if (!trace.Clear() || !DropToFloor(m_navWorld,desired+Vec3(0,0,18),hull,54,ProbeConfig(),floor) ||
-                m_risks.Cost(center,floor) < 0)
+            // Use the walkable corridor, not a sweep against our own moving members.
+            const auto& grid = EnsureLayer(LayerOfHull(hull)).grid;
+            const int variant = VariantOfHull(hull);
+            auto start = grid.FindNearestNode(center,variant,32,1.5f);
+            auto end = grid.FindNearestNode(desired,variant,24,1.5f);
+            if (start == kInvalidNodeId || end == kInvalidNodeId ||
+                !grid.LineOfSight(start,end,variant,0) || m_risks.Cost(center,desired) < 0 ||
+                m_risks.Cost(center,grid.Node(end).pos) < 0)
                 narrow = true;
-            else a.slotOffset = floor - center;
+            else a.slotOffset = grid.Node(end).pos - center;
         }
         for (int id : ids)
         {

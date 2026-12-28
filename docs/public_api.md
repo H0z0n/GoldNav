@@ -158,3 +158,11 @@ Enable with `goldnav_set_auto_crouch(entity, true)` or `GoldNav_SetAutoCrouch` b
 `goldnav_retreat(entity, threat, distance, speed, strict, flags)` or GoldNav_RetreatFrom accepts a request. The result arrives in goldnav_retreat_result(entity, bool:success). Horizontal separation is measured in units. Strict mode requires the requested range. Otherwise a reachable point with increased separation is sufficient. The planner samples up to 14 directions and distances and accounts for risk and travel length. It can miss a viable position outside the samples.
 
 Результат запроса приходит в goldnav_retreat_result. Расстояние измеряется по горизонтали. В строгом режиме необходимо достичь указанной дистанции, иначе достаточно увеличить её. Проверяется до 14 вариантов с учётом длины маршрута и опасности. Выборка может пропустить подходящую точку.
+
+### Tactical movement / Тактическое движение (1.6)
+- `goldnav_seek_cover(entity, threat, radius, timeout, speed, flags)` / GoldNav_SeekCover checks up to 24 positions within radius. Torso and eye rays must both be blocked. Distance, risk and exposure affect ranking. The NPC holds cover and checks it every 0.2 seconds. goldnav_cover_result(entity, bool:success) reports arrival or failure.
+- `goldnav_formation(entity, leader, shape, role, spacing, speed, flags)` / GoldNav_JoinFormation supports GOLDNAV_COLUMN, GOLDNAV_LINE, GOLDNAV_WEDGE and GOLDNAV_ESCORT. Use consistent spacing (36–256) and shape per group. Lower role numbers take the first slots, ties use entity index. Blocked groups switch to a column and follow up to 128 recorded leader positions. goldnav_formation_compact(entity, bool:compact) reports transitions. Use goldnav_stop_following to leave any tactical mode.
+
+Укрытие проверяется лучами к корпусу и голове. На выбор влияют длина маршрута, риск и видимость на пути. Проверка повторяется каждые 0,2 с. Таймаут в секундах ограничивает занятие позиции. Выборка конечна и может пропустить пригодную позицию.
+
+Строй задаётся каждому участнику отдельно. Используйте один тип и шаг 36–256 для всей группы. Сначала назначаются меньшие номера ролей, затем меньшие индексы. При сужении строй следует колонной по истории движения лидера. После освобождения слотов строй восстанавливается. Остановка через goldnav_stop_following.
