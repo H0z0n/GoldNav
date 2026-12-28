@@ -22,6 +22,7 @@ struct PathFollowerConfig
     float waypointRadius = 6.0f;        // минимальный радиус "дошли" для промежуточной точки
     float turnInPerSpeed = 0.06f;       // на скорости радиус растёт: speed * это (поворот начинается заранее)
     float maxTurnInRadius = 16.0f;      // ...но не больше этого
+    float accelerationLimit = 0, brakingLimit = 0; // world units per second squared
     float acceleration = 6.0f;          // инерция: за секунду скорость меняется не больше чем на speed * это (0 — без инерции)
     float jumpMargin = 10.0f;           // прыгаем на столько юнитов выше, чем нужно
     float jumpCooldown = 0.6f;          // пауза между попытками прыжка, с

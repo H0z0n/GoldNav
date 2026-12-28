@@ -409,8 +409,38 @@ static void Test_Posture()
     GN_CHECK(!WantCrouch(true, false, true, true));
 }
 
+static void Test_PhysicalSpeed()
+{
+    BoxWorld world;
+    AddRoom(world, 512);
+    BoxMoveTracer tracer(world, HullIndex::Standing);
+    PathFollower follower;
+    follower.Config().accelerationLimit = 200;
+    follower.Config().brakingLimit = 400;
+    FollowState follow;
+    MoverState mover;
+    Vec3 feet(0,0,0.03125f);
+    follow.SetPath({Vec3(400,0,0)});
+    bool arrived = false, reversed = false, braking = false;
+    for (int i = 0; i < 400; ++i)
+    {
+        if (i == 30) follow.SetPath({Vec3(-300,0,0)});
+        float before = follow.velocity.x;
+        auto step = follower.Update(follow, tracer, mover, feet, 200, 0.02f);
+        feet = step.feet;
+        if (!i) GN_CHECK(std::fabs(step.speed - 4) < 0.1f);
+        if (step.result == FollowResult::Arrived) { arrived = true; break; }
+        if (i == 30) GN_CHECK(follow.velocity.x > 0 && follow.velocity.x < before);
+        if (follow.velocity.x < -100) reversed = true;
+        if (reversed && follow.velocity.x > -80) braking = true;
+        GN_CHECK(std::fabs(follow.velocity.x - before) <= 8.1f);
+    }
+    GN_CHECK(arrived && reversed && braking && std::fabs(feet.x + 300) <= 2);
+}
+
 static void RunAllTests()
 {
+    GN_RUN(Test_PhysicalSpeed);
     GN_RUN(Test_Posture);
     GN_RUN(Test_LocalChanges);
     GN_RUN(Test_JumpEdges_AreBuiltOnlyUpToMaxJump);

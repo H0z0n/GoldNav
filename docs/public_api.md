@@ -143,3 +143,8 @@ With dynamic tracking enabled, solid BSP brushes (func_door, func_door_rotating,
 Enable with `goldnav_set_auto_crouch(entity, true)` or `GoldNav_SetAutoCrouch` before AUTO navigation. Supports centered 32×32×72 BBOX/SLIDEBOX NPCs only. The planner uses the 36-unit duck hull. Movement traces both postures, keeps the feet fixed and selects the CROUCH animation when configured. Active request event `goldnav_crouch_changed(entity, bool:crouched)`. Cancellation beneath a ceiling defers standing until clearance returns.
 
 Включите до движения с AUTO. Поддерживаются NPC с центрированным по горизонтали корпусом 32×32×72. Планирование использует высоту 36. Модуль проверяет оба корпуса, сохраняет положение ног и использует настроенную анимацию CROUCH. Событие относится к действующему запросу. При отмене в тоннеле NPC встанет, когда над ним освободится место.
+
+### Acceleration / Ускорение
+`goldnav_set_acceleration(entity, 300.0, 500.0)` or `GoldNav_SetAcceleration` sets ground acceleration and braking in units/s² (1–100000 each). Two zeros restore legacy movement. Collision, exact arrival, jumps and ladders take precedence over these limits.
+
+Первый предел задаёт разгон, второй торможение в игровых единицах/с². Два нуля возвращают прежний алгоритм. Столкновения, точная остановка, прыжки и лестницы имеют приоритет.

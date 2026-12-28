@@ -475,6 +475,17 @@ void GoldNavModule::Emit(int id, const Agent& a, int event, int other, float val
     m_finished.push_back({id, a.serial, a.request, event, other, value});
 }
 
+bool GoldNavModule::SetAcceleration(edict_t* ent, float accel, float brake)
+{
+    if (!((accel == 0 && brake == 0) ||
+          (accel >= 1 && accel <= 100000 && brake >= 1 && brake <= 100000))) return false;
+    auto* p = ParamsFor(ent);
+    if (!p) return false;
+    p->acceleration = accel;
+    p->braking = brake;
+    return true;
+}
+
 bool GoldNavModule::SetAutoCrouch(edict_t* ent, bool enabled)
 {
     if (!IsValidEntity(ent) || ENTINDEX(ent) <= gpGlobals->maxClients) return false;
@@ -1281,6 +1292,9 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
 
     // --- Движение ---
     PathFollowerConfig& followerConfig = m_follower.Config();
+    const auto* limits = ParamsOf(ent);
+    followerConfig.accelerationLimit = limits ? limits->acceleration : 0;
+    followerConfig.brakingLimit = limits ? limits->braking : 0;
     followerConfig.mover.stepHeight = ConfigStepSize();
     followerConfig.mover.gravity = ConfigGravity() * (ent->v.gravity != 0.0f ? ent->v.gravity : 1.0f);
 
@@ -1626,6 +1640,9 @@ void GoldNav_StopFollowing(edict_t* entity)
 }
 
 void GoldNav_SetEventCallback(GoldNavEventCallback cb) { GoldNavModule::Instance().SetEventCallback(cb); }
+bool GoldNav_SetAcceleration(edict_t* e, float accel, float brake)
+{ return GoldNavModule::Instance().SetAcceleration(e, accel, brake); }
+
 bool GoldNav_SetAutoCrouch(edict_t* e, bool enabled)
 { return GoldNavModule::Instance().SetAutoCrouch(e, enabled); }
 

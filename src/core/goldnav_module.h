@@ -49,6 +49,7 @@ public:
     int GetEntityState(edict_t* ent) const;
 
     void SetEventCallback(GoldNavEventCallback callback) { m_event = callback; }
+    bool SetAcceleration(edict_t*, float, float);
     bool SetAutoCrouch(edict_t*, bool);
     bool SetCrowdOption(edict_t*, int, float);
     bool SurroundEntity(edict_t*, edict_t*, float, float, int);
@@ -138,6 +139,7 @@ private:
         Vector originalMins, originalMaxs;
         Animation animations[GN_ANIM_COUNT];
         int avoidance = -1, priority = 0;
+        float acceleration = 0, braking = 0;
         float space = 36;
         float jumpLength = 0;
         float jumpHeight = 0.0f;

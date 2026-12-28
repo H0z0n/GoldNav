@@ -125,6 +125,7 @@ enum GoldNavAnimation {
 };
 typedef void (*GoldNavEventCallback)(int entity, int event, int other, float value);
 GOLDNAV_API void GoldNav_SetEventCallback(GoldNavEventCallback callback);
+GOLDNAV_API bool GoldNav_SetAcceleration(edict_t*, float acceleration, float braking);
 GOLDNAV_API bool GoldNav_SetAutoCrouch(edict_t*, bool enabled);
 GOLDNAV_API bool GoldNav_SetCrowdOption(edict_t*, int option, float value);
 GOLDNAV_API bool GoldNav_SurroundEntity(edict_t*, edict_t*, float radius, float speed, int flags);

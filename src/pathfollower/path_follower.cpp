@@ -222,7 +222,15 @@ FollowStep PathFollower::Update(FollowState& state, IMoveTracer& tracer, MoverSt
     float moveSpeed = speed;
     const bool ladderEntry = state.Action(state.currentIndex + 1) == Traversal::Ladder;
     const bool finalApproach = (isLast || ladderEntry) && distToTarget < m_config.slowDownRadius;
-    if (finalApproach)
+    const bool physical = m_config.accelerationLimit > 0 && m_config.brakingLimit > 0;
+    if (physical && isLast)
+    {
+        // Reserve half a frame of braking distance for discrete integration.
+        const float brake = m_config.brakingLimit;
+        const float halfStep = 0.5f * brake * dt;
+        moveSpeed = std::min(speed, std::sqrt(2 * brake * distToTarget + halfStep * halfStep) - halfStep);
+    }
+    else if (finalApproach)
     {
         const float factor = std::max(m_config.minSpeedFactor, distToTarget / m_config.slowDownRadius);
         moveSpeed = speed * factor;
@@ -259,10 +267,17 @@ FollowStep PathFollower::Update(FollowState& state, IMoveTracer& tracer, MoverSt
     const Vec3 desired = wishDir * moveSpeed;
     const bool airborne = mover.initialized && !mover.onGround;
     Vec3 velocity = desired;
-    if (!airborne && !finalApproach && m_config.acceleration > 0.0f)
+    if (!airborne && (physical || (!finalApproach && m_config.acceleration > 0.0f)))
     {
         Vec3 delta = desired - state.velocity;
-        const float maxDelta = m_config.acceleration * speed * dt;
+        float maxDelta = m_config.acceleration * speed * dt;
+        if (physical)
+        {
+            const bool slowing = Dot(delta, state.velocity) < 0;
+            maxDelta = (slowing ? m_config.brakingLimit : m_config.accelerationLimit) * dt;
+            if (Dot(desired, state.velocity) < 0)
+                maxDelta = std::min(maxDelta, state.velocity.Length2D());
+        }
         const float deltaLen = delta.Length2D();
         if (deltaLen > maxDelta && deltaLen > 0.0f)
         {
@@ -270,7 +285,8 @@ FollowStep PathFollower::Update(FollowState& state, IMoveTracer& tracer, MoverSt
         }
         velocity = Flat(state.velocity + delta);
         // Keep the exact takeoff position even on a slow server frame.
-        if (approach && dt > 0 && velocity.Length2D() * dt >= distToTarget)
+        if ((approach || (physical && isLast && Dot(direction, velocity) > 0)) &&
+            dt > 0 && velocity.Length2D() * dt >= distToTarget)
             velocity = direction * (distToTarget / dt);
     }
 

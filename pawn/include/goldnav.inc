@@ -162,6 +162,7 @@ enum {
 
 native bool:goldnav_set_animation(entity, slot, sequence, Float:rate = 1.0);
 native bool:goldnav_set_animation_name(entity, slot, const name[], Float:rate = 1.0);
+native bool:goldnav_set_acceleration(entity, Float:acceleration, Float:braking);
 native bool:goldnav_set_auto_crouch(entity, bool:enabled);
 native bool:goldnav_set_avoidance(entity, bool:enabled);
 native bool:goldnav_set_personal_space(entity, Float:distance);

@@ -23,3 +23,5 @@
 После исправления неполной правки трекера Windows 10/10, включая test_dynamic. Документированы ограничения остановившихся платформ. Нужны проверки на HLDS. Далее 4.3.
 4.API и проверка корпуса в core, amxx, include и pawn/include. При отмене под потолком повторять проверку стоя. Сборка Windows и тесты.
 Windows 10/10, включая Test_Posture и низкий потолок. docs/public_api.md описывает ограничение размера 32x32x72. Поведение движка проверить в HLDS. Далее 4.4.
+4.4 src/pathfollower, core, amxx, include, pawn и test_dynamic. Сборка и CTest Windows с физическими пределами.
+Windows 10/10, Test_PhysicalSpeed разгон, смена цели, разворот и торможение. Далее версия модулей 1.4.0-dev и Linux Release по docs/build_linux.md через wsl -u root docker run --rm goldnav-build, лог build/linux.log.

@@ -29,6 +29,7 @@ namespace {
 // goldnav_mm в момент первого вызова натива.
 struct GoldNavApi
 {
+    decltype(&GoldNav_SetAcceleration) SetAcceleration = nullptr;
     decltype(&GoldNav_SetAutoCrouch) SetAutoCrouch = nullptr;
     decltype(&GoldNav_SetCrowdOption) SetCrowdOption = nullptr;
     decltype(&GoldNav_SurroundEntity) SurroundEntity = nullptr;
@@ -131,6 +132,7 @@ bool BindApi()
 
     GoldNavApi api;
     bool ok = true;
+    ok = Resolve(api.SetAcceleration, "GoldNav_SetAcceleration") && ok;
     ok = Resolve(api.SetAutoCrouch, "GoldNav_SetAutoCrouch") && ok;
     ok = Resolve(api.SetCrowdOption, "GoldNav_SetCrowdOption") && ok;
     ok = Resolve(api.SurroundEntity, "GoldNav_SurroundEntity") && ok;
@@ -528,7 +530,14 @@ cell AMX_NATIVE_CALL AutoCrouch(AMX* amx, cell* p)
            g_api.SetAutoCrouch(g_api.EdictByIndex(p[1]), p[2] != 0);
 }
 
+cell AMX_NATIVE_CALL Acceleration(AMX* amx, cell* p)
+{
+    return RequireApi(amx, "goldnav_set_acceleration") && p[0] >= 3 * int(sizeof(cell)) &&
+           g_api.SetAcceleration(g_api.EdictByIndex(p[1]), amx_ctof(p[2]), amx_ctof(p[3]));
+}
+
 AMX_NATIVE_INFO g_NavmeshNatives[] = {
+    {"goldnav_set_acceleration", Acceleration},
     {"goldnav_set_auto_crouch", AutoCrouch},
     {"goldnav_set_risk", SetRisk},
     {"goldnav_remove_risk", RemoveRisk},
