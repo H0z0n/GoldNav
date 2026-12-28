@@ -10,7 +10,11 @@ its way.
 The navigation grid is built automatically when a map starts (a fraction of a second to a
 couple of seconds). No waypoint files to prepare.
 
-Version: **1.5.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+Version: **1.6.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+
+## What's new in 1.6
+
+Find cover or escort a leader in a column, line, wedge or escort formation. [API and limitations](docs/public_api.md). Run `gn_tactics` on local de_dust2 with FakeMeta and [goldnav_tactics.amxx](dist/common/addons/amxmodx/plugins/goldnav_tactics.amxx). A temporary blocked slot forces the line into a column. Removing the zone restores the line.
 
 ## What's new in 1.5
 
@@ -33,7 +37,7 @@ Enable [goldnav_lab.amxx](dist/common/addons/amxmodx/plugins/goldnav_lab.amxx) o
 
 Update both the Metamod and AMXX modules along with `goldnav.inc`. All 10 automated tests passed on Windows and Linux. All five scenes were tested on a local Windows HLDS server.
 
-[Download for Windows and Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.5.0-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
+[Download for Windows and Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.6.0-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
 
 ## What's new in 1.2
 
