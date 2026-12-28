@@ -10,7 +10,11 @@ its way.
 The navigation grid is built automatically when a map starts (a fraction of a second to a
 couple of seconds). No waypoint files to prepare.
 
-Version: **1.4.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+Version: **1.5.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+
+## What's new in 1.5
+
+NPCs can patrol with timed stops and retreat from danger. [API and limitations](docs/public_api.md). Run `gn_behavior` on a local de_dust2 server with FakeMeta and [goldnav_behavior.amxx](dist/common/addons/amxmodx/plugins/goldnav_behavior.amxx). The log shows pause, resume, and the final separation.
 
 ## What's new in 1.4
 
@@ -29,7 +33,7 @@ Enable [goldnav_lab.amxx](dist/common/addons/amxmodx/plugins/goldnav_lab.amxx) o
 
 Update both the Metamod and AMXX modules along with `goldnav.inc`. All 10 automated tests passed on Windows and Linux. All five scenes were tested on a local Windows HLDS server.
 
-[Download for Windows and Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.4.0-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
+[Download for Windows and Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.5.0-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
 
 ## What's new in 1.2
 
