@@ -10,7 +10,13 @@ its way.
 The navigation grid is built automatically when a map starts (a fraction of a second to a
 couple of seconds). No waypoint files to prepare.
 
-Version: **1.3.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+Version: **1.4.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+
+## What's new in 1.4
+
+Routes can avoid temporary danger zones and react to rotating doors and other moving brushes. Standard 32×32×72 NPCs can crouch under obstacles. Acceleration and braking limits are opt-in. See the [API and limitations](docs/public_api.md).
+
+Enable [goldnav_lab.amxx](dist/common/addons/amxmodx/plugins/goldnav_lab.amxx) on a local test server with FakeMeta. Run `gn_lab` from the server console on de_dust2. Watch the log for crouch, standing, two route changes and arrival (result 3). The lab creates a temporary invisible obstacle between the spawns.
 
 ## What's new in 1.3
 
@@ -23,7 +29,7 @@ Version: **1.3.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me
 
 Update both the Metamod and AMXX modules along with `goldnav.inc`. All 10 automated tests passed on Windows and Linux. All five scenes were tested on a local Windows HLDS server.
 
-[Download for Windows and Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.3.0-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
+[Download for Windows and Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.4.0-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
 
 ## What's new in 1.2
 

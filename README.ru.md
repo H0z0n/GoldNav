@@ -10,7 +10,13 @@ AMXX-натусы: любая entity (кроме игроков) идёт в у�
 Навигационная сетка строится сама при старте карты (доли секунды – пара секунд), никаких
 файлов waypoint-ов готовить не нужно.
 
-Версия: **1.3.0-dev** · Автор: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+Версия: **1.4.0-dev** · Автор: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+
+## Что нового в 1.4
+
+NPC обходят временные зоны риска и реагируют на изменения дверей и других подвижных объектов. Для стандартного корпуса 32×32×72 можно включить приседание. Разгон и торможение настраиваются отдельно. См. [API и ограничения](docs/public_api.md).
+
+Подключите [goldnav_lab.amxx](dist/common/addons/amxmodx/plugins/goldnav_lab.amxx) на локальном сервере с FakeMeta. На de_dust2 выполните `gn_lab` в серверной консоли. В журнале появятся приседание, подъём, два перестроения и прибытие (результат 3). Между точками появления команд плагин создаёт временное невидимое препятствие.
 
 ## Что нового в 1.3
 
@@ -23,7 +29,7 @@ AMXX-натусы: любая entity (кроме игроков) идёт в у�
 
 Обновите модули Metamod и AMXX вместе с `goldnav.inc`. Все 10 автоматических тестов прошли на Windows и Linux. Пять сцен проверены на локальном HLDS под Windows.
 
-[Скачать для Windows и Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.3.0-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
+[Скачать для Windows и Linux](https://github.com/H0z0n/GoldNav/releases/tag/v1.4.0-dev) · [goldnav_scene.sma](pawn/examples/goldnav_scene.sma)
 
 ## Что нового в 1.2
 

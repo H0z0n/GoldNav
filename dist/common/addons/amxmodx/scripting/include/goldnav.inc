@@ -78,6 +78,10 @@
  * @return          true, если запрос принят (итог придёт в goldnav_move_finished);
  *                  false — entity невалидна или это игрок.
  */
+// Use id 0 to create a sphere. Lifetime in seconds, 0 until removal or map change.
+native goldnav_set_risk(id, const Float:center[3], Float:radius, Float:penalty, bool:blocked = false, Float:lifetime = 0.0);
+native bool:goldnav_remove_risk(id);
+
 native bool:goldnav_move_to(entity, const Float:goal[3], Float:speed = 200.0, hull = GOLDNAV_HULL_AUTO, flags = 0, run_sequence = -1);
 
 /**
@@ -158,6 +162,8 @@ enum {
 
 native bool:goldnav_set_animation(entity, slot, sequence, Float:rate = 1.0);
 native bool:goldnav_set_animation_name(entity, slot, const name[], Float:rate = 1.0);
+native bool:goldnav_set_acceleration(entity, Float:acceleration, Float:braking);
+native bool:goldnav_set_auto_crouch(entity, bool:enabled);
 native bool:goldnav_set_avoidance(entity, bool:enabled);
 native bool:goldnav_set_personal_space(entity, Float:distance);
 native bool:goldnav_set_avoidance_priority(entity, priority);
@@ -181,4 +187,5 @@ forward goldnav_ladder_finished(entity, ladder);
 forward goldnav_stuck(entity, obstacle);
 forward goldnav_path_recalculated(entity);
 forward goldnav_target_lost(entity, target);
+forward goldnav_crouch_changed(entity, bool:crouched);
 forward goldnav_obstacle_detected(entity, obstacle);
