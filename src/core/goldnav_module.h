@@ -13,6 +13,7 @@
 #include "navmesh/nav_generator.h"
 #include "navmesh/nav_path_planner.h"
 #include "pathfollower/path_follower.h"
+#include "pathfollower/patrol.h"
 #include "metamod/engine_collision_world.h"
 #include "metamod/obstacle_tracker.h"
 #include "navmesh/obstacle_set.h"
@@ -49,6 +50,8 @@ public:
     int GetEntityState(edict_t* ent) const;
 
     void SetEventCallback(GoldNavEventCallback callback) { m_event = callback; }
+    bool PatrolStart(edict_t*, const Vector*, const float*, int, float, int, int);
+    bool PatrolPause(edict_t*, bool);
     bool SetAcceleration(edict_t*, float, float);
     bool SetAutoCrouch(edict_t*, bool);
     bool SetCrowdOption(edict_t*, int, float);
@@ -87,6 +90,7 @@ private:
     {
         int serial = 0; // edict_t::serialnumber на момент запроса: защита от переиспользования слота
         int state = GOLDNAV_STATE_IDLE;
+        Patrol patrol;
         Vec3 goal;
         float speed = 0.0f;
         int hullType = GOLDNAV_HULL_AUTO;

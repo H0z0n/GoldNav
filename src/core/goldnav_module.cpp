@@ -475,6 +475,35 @@ void GoldNavModule::Emit(int id, const Agent& a, int event, int other, float val
     m_finished.push_back({id, a.serial, a.request, event, other, value});
 }
 
+bool GoldNavModule::PatrolStart(edict_t* ent, const Vector* points, const float* waits,
+                                int count, float speed, int mode, int flags)
+{
+    if (!points || !waits || count < 1 || count > 128 || mode < 0 || mode > 2 ||
+        !(speed >= 1 && speed <= 2000)) return false;
+    Patrol patrol;
+    patrol.mode = mode;
+    for (int i = 0; i < count; ++i)
+    {
+        Vec3 point = FromEngine(points[i]);
+        if (!(point.LengthSq() <= 1e10f && waits[i] >= 0 && waits[i] <= 86400)) return false;
+        patrol.stops.push_back({point, waits[i]});
+    }
+    if (!MoveEntityTo(ent, patrol.stops.front().feet, speed, GOLDNAV_HULL_AUTO, flags | GOLDNAV_MOVE_EXACT))
+        return false;
+    m_agents.at(ENTINDEX(ent)).patrol = std::move(patrol);
+    return true;
+}
+
+bool GoldNavModule::PatrolPause(edict_t* ent, bool paused)
+{
+    if (!IsValidEntity(ent)) return false;
+    auto it = m_agents.find(ENTINDEX(ent));
+    if (it == m_agents.end() || it->second.serial != ent->serialnumber ||
+        it->second.patrol.stops.empty()) return false;
+    it->second.patrol.paused = paused;
+    return true;
+}
+
 bool GoldNavModule::SetAcceleration(edict_t* ent, float accel, float brake)
 {
     if (!((accel == 0 && brake == 0) ||
@@ -966,6 +995,7 @@ bool GoldNavModule::MoveEntityTo(edict_t* ent, const Vec3& goal, float speed, in
             it->second.follow.Action(it->second.follow.currentIndex) != Traversal::Walk)
         {
             Agent& current = it->second;
+            current.patrol = Patrol();
             current.target = 0;
             current.request = ++m_request;
             current.started = false;
@@ -1119,6 +1149,20 @@ void GoldNavModule::FinishAgent(int entIndex, edict_t* ent, Agent& agent, int st
     agent.velocity = Vec3();
     agent.jumping = agent.airborne = false;
     agent.ladder = 0;
+    if (!agent.patrol.stops.empty())
+    {
+        if (state == GOLDNAV_STATE_ARRIVED)
+        {
+            agent.patrol.Arrive();
+            Emit(entIndex, agent, GN_PATROL_POINT, agent.patrol.index);
+            agent.state = GOLDNAV_STATE_PENDING;
+            agent.follow.velocity = Vec3();
+            agent.pendingTime = 0;
+            agent.replans = 0;
+            return;
+        }
+        agent.patrol = Patrol();
+    }
     if (agent.target)
     {
         agent.pendingTime = 0;
@@ -1250,6 +1294,37 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
     const EntityHullInfo hull = ComputeEntityHull(ent);
     const Vec3 feet = FromEngine(ent->v.origin) + hull.feetOffset;
 
+    auto& patrol = agent.patrol;
+    if (!patrol.stops.empty() && !agent.airborne &&
+        agent.follow.Action(agent.follow.currentIndex) == Traversal::Walk)
+    {
+        bool waiting = patrol.waiting;
+        switch (patrol.Tick(frameTime))
+        {
+            case Patrol::Hold:
+                if (agent.state == GOLDNAV_STATE_MOVING)
+                {
+                    HaltEntity(ent);
+                    agent.follow.Reset();
+                    agent.velocity = agent.follow.velocity = Vec3();
+                    agent.state = GOLDNAV_STATE_PENDING;
+                    agent.Animate(ent, false);
+                    UpdatePosture(ent, &agent, false);
+                }
+                return;
+            case Patrol::Done:
+                patrol = Patrol();
+                FinishAgent(entIndex, ent, agent, GOLDNAV_STATE_ARRIVED);
+                return;
+            case Patrol::Move:
+                if (waiting)
+                {
+                    agent.goal = patrol.stops[patrol.index].feet;
+                    agent.startSeeded = agent.goalSeeded = false;
+                }
+                break;
+        }
+    }
     if (agent.target && !UpdateTarget(entIndex, ent, agent, feet, frameTime)) return;
 
     if (agent.waitLadder)
@@ -1640,6 +1715,12 @@ void GoldNav_StopFollowing(edict_t* entity)
 }
 
 void GoldNav_SetEventCallback(GoldNavEventCallback cb) { GoldNavModule::Instance().SetEventCallback(cb); }
+bool GoldNav_PatrolStart(edict_t* e, const Vector* points, const float* waits, int count, float speed, int mode, int flags)
+{ return GoldNavModule::Instance().PatrolStart(e,points,waits,count,speed,mode,flags); }
+
+bool GoldNav_PatrolPause(edict_t* e, bool paused)
+{ return GoldNavModule::Instance().PatrolPause(e,paused); }
+
 bool GoldNav_SetAcceleration(edict_t* e, float accel, float brake)
 { return GoldNavModule::Instance().SetAcceleration(e, accel, brake); }
 

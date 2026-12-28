@@ -148,3 +148,8 @@ Enable with `goldnav_set_auto_crouch(entity, true)` or `GoldNav_SetAutoCrouch` b
 `goldnav_set_acceleration(entity, 300.0, 500.0)` or `GoldNav_SetAcceleration` sets ground acceleration and braking in units/s² (1–100000 each). Two zeros restore legacy movement. Collision, exact arrival, jumps and ladders take precedence over these limits.
 
 Первый предел задаёт разгон, второй торможение в игровых единицах/с². Два нуля возвращают прежний алгоритм. Столкновения, точная остановка, прыжки и лестницы имеют приоритет.
+
+### Patrol / Патруль (1.5)
+`goldnav_patrol(entity, xyz, waits, count, speed, mode, flags)` copies 1–128 triples of foot coordinates from a flat array and one wait in seconds per point. Use GOLDNAV_PATROL_ONCE, GOLDNAV_PATROL_LOOP or GOLDNAV_PATROL_PINGPONG. `goldnav_patrol_point(entity, point)` reports a zero-based index. Pause or resume with `goldnav_patrol_pause(entity, true/false)`. Stop with `goldnav_stop_following`. C++ equivalents are GoldNav_PatrolStart, GoldNav_PatrolPause and GoldNav_StopFollowing.
+
+Передайте плоский массив из 1–128 троек координат ног и массив задержек в секундах. Режимы — один проход, цикл или движение туда и обратно. Нумерация точек с нуля. Пауза сохраняет оставшееся время ожидания, на лестнице или в прыжке откладывается до безопасного участка. Для остановки используйте goldnav_stop_following.

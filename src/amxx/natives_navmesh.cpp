@@ -29,6 +29,8 @@ namespace {
 // goldnav_mm в момент первого вызова натива.
 struct GoldNavApi
 {
+    decltype(&GoldNav_PatrolStart) PatrolStart = nullptr;
+    decltype(&GoldNav_PatrolPause) PatrolPause = nullptr;
     decltype(&GoldNav_SetAcceleration) SetAcceleration = nullptr;
     decltype(&GoldNav_SetAutoCrouch) SetAutoCrouch = nullptr;
     decltype(&GoldNav_SetCrowdOption) SetCrowdOption = nullptr;
@@ -110,7 +112,8 @@ const char* const g_names[GN_EVENT_COUNT] = {
     "goldnav_path_recalculated",
     "goldnav_target_lost",
     "goldnav_obstacle_detected",
-    "goldnav_crouch_changed"
+    "goldnav_crouch_changed",
+    "goldnav_patrol_point"
 };
 bool g_registered = false;
 
@@ -132,6 +135,8 @@ bool BindApi()
 
     GoldNavApi api;
     bool ok = true;
+    ok = Resolve(api.PatrolStart, "GoldNav_PatrolStart") && ok;
+    ok = Resolve(api.PatrolPause, "GoldNav_PatrolPause") && ok;
     ok = Resolve(api.SetAcceleration, "GoldNav_SetAcceleration") && ok;
     ok = Resolve(api.SetAutoCrouch, "GoldNav_SetAutoCrouch") && ok;
     ok = Resolve(api.SetCrowdOption, "GoldNav_SetCrowdOption") && ok;
@@ -536,7 +541,31 @@ cell AMX_NATIVE_CALL Acceleration(AMX* amx, cell* p)
            g_api.SetAcceleration(g_api.EdictByIndex(p[1]), amx_ctof(p[2]), amx_ctof(p[3]));
 }
 
+cell AMX_NATIVE_CALL StartPatrol(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx, "goldnav_patrol") || p[0] < 7 * int(sizeof(cell)) || p[4] < 1 || p[4] > 128)
+        return 0;
+    auto* xyz = MF_GetAmxAddr(amx, p[2]);
+    auto* times = MF_GetAmxAddr(amx, p[3]);
+    std::vector<Vector> points(p[4]);
+    std::vector<float> waits(p[4]);
+    for (int i = 0; i < p[4]; ++i)
+    {
+        points[i] = Vector(amx_ctof(xyz[3*i]),amx_ctof(xyz[3*i+1]),amx_ctof(xyz[3*i+2]));
+        waits[i] = amx_ctof(times[i]);
+    }
+    return g_api.PatrolStart(g_api.EdictByIndex(p[1]),points.data(),waits.data(),p[4],amx_ctof(p[5]),p[6],p[7]);
+}
+
+cell AMX_NATIVE_CALL PausePatrol(AMX* amx, cell* p)
+{
+    return RequireApi(amx, "goldnav_patrol_pause") && p[0] >= 2 * int(sizeof(cell)) &&
+           g_api.PatrolPause(g_api.EdictByIndex(p[1]),p[2] != 0);
+}
+
 AMX_NATIVE_INFO g_NavmeshNatives[] = {
+    {"goldnav_patrol", StartPatrol},
+    {"goldnav_patrol_pause", PausePatrol},
     {"goldnav_set_acceleration", Acceleration},
     {"goldnav_set_auto_crouch", AutoCrouch},
     {"goldnav_set_risk", SetRisk},

@@ -34,3 +34,5 @@ python build/package14.py обновил dist и сверил ZIP CRC и сод�
 - cs_assault, изолированный HLDS, build/brushqa.sma. Угол двери 0/90/0, solid стекла 4/0. Вызов Use и velocity не сдвинули созданную платформу, поэтому тест перемещал func_plat через SetOrigin 166→246. Граф готов на контрольных замерах. Проверка состояния объектов, не поездки. Все тестовые процессы остановлены.
 - README.md, README.ru.md, dist. Команда gn_lab, goldnav_set_risk/remove_risk, goldnav_set_auto_crouch, goldnav_crouch_changed, goldnav_set_acceleration. Ограничения в docs/public_api.md. Далее проверить main, fast-forward и публикация v1.4.0-dev, затем 5.1.
 1.4 опубликован https://github.com/H0z0n/GoldNav/releases/tag/v1.4.0-dev = main = origin/main. Проверены оба digest GitHub и содержимое архивов против git show. Не публиковать повторно. Ветка release/1.5 от , следующая задача 5.1 патруль.
+5.1 src/pathfollower/patrol.h, core, amxx, API C++/Pawn и tests/test_dynamic.cpp. Сборка Windows, проверка режимов и паузы.
+5.1 Windows 10/10, режимы once, loop, pingpong и сохранение задержки. API docs/public_api.md. Проверить HLDS в примере 1.5.

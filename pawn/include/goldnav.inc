@@ -162,6 +162,13 @@ enum {
 
 native bool:goldnav_set_animation(entity, slot, sequence, Float:rate = 1.0);
 native bool:goldnav_set_animation_name(entity, slot, const name[], Float:rate = 1.0);
+#define GOLDNAV_PATROL_ONCE 0
+#define GOLDNAV_PATROL_LOOP 1
+#define GOLDNAV_PATROL_PINGPONG 2
+native bool:goldnav_patrol(entity, const Float:xyz[], const Float:waits[], count, Float:speed = 200.0, mode = GOLDNAV_PATROL_ONCE, flags = 0);
+native bool:goldnav_patrol_pause(entity, bool:paused);
+forward goldnav_patrol_point(entity, point);
+
 native bool:goldnav_set_acceleration(entity, Float:acceleration, Float:braking);
 native bool:goldnav_set_auto_crouch(entity, bool:enabled);
 native bool:goldnav_set_avoidance(entity, bool:enabled);

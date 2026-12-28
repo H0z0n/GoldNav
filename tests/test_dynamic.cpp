@@ -1,5 +1,6 @@
 // Обновление 1.1: динамические препятствия, прыжки, плавность.
 #include "micro_test.h"
+#include "pathfollower/patrol.h"
 #include "navmesh/dirty_box.h"
 #include "navmesh/nav_hull_defs.h"
 #include "fixtures/nav_sim.h"
@@ -438,8 +439,33 @@ static void Test_PhysicalSpeed()
     GN_CHECK(arrived && reversed && braking && std::fabs(feet.x + 300) <= 2);
 }
 
+static void Test_Patrol()
+{
+    Patrol p;
+    p.stops = {{{}, 1}, {{}, 0}, {{}, 0}};
+    p.Arrive();
+    p.paused = true;
+    GN_CHECK(p.Tick(5) == Patrol::Hold && p.remaining == 1);
+    p.paused = false;
+    GN_CHECK(p.Tick(0.5f) == Patrol::Hold);
+    GN_CHECK(p.Tick(0.5f) == Patrol::Move && p.index == 1);
+    p.Arrive();
+    GN_CHECK(p.Tick(0) == Patrol::Move && p.index == 2);
+    p.Arrive();
+    GN_CHECK(p.Tick(0) == Patrol::Done);
+    p.mode = 2;
+    for (int i : {1,0,1,2}) {
+        p.Arrive();
+        GN_CHECK(p.Tick(1) == Patrol::Move && p.index == i);
+    }
+    p.mode = 1;
+    p.Arrive();
+    GN_CHECK(p.Tick(0) == Patrol::Move && p.index == 0);
+}
+
 static void RunAllTests()
 {
+    GN_RUN(Test_Patrol);
     GN_RUN(Test_PhysicalSpeed);
     GN_RUN(Test_Posture);
     GN_RUN(Test_LocalChanges);
