@@ -734,3 +734,25 @@ forward goldnav_break_requested(entity, obstacle);
  * @return true при сохранении режима.
  */
 native bool:goldnav_auto_doors(entity, bool:enabled=true);
+
+/**
+ * Преследует с пересчётом точки встречи по горизонтальной скорости цели.
+ * @param entity Индекс NPC.
+ * @param target Индекс цели.
+ * @param speed Скорость погони в юнитах/с (1..600).
+ * @param horizon Предел прогноза в секундах (0..8).
+ * @param stop Радиус остановки в юнитах.
+ * @return true при старте. Отмена через goldnav_stop_following.
+ */
+native bool:goldnav_intercept(entity, target, Float:speed=200.0, Float:horizon=2.0, Float:stop=48.0);
+
+/**
+ * Учитывает повторные застревания в радиусе 48 юнитов только для данного NPC.
+ * @param entity Индекс NPC.
+ * @param enabled false очищает память и отключает обучение.
+ * @param threshold Число застреваний до штрафа (1..10).
+ * @param ttl Срок памяти с последнего случая в секундах (1..3600).
+ * @param penalty Добавочная стоимость пути (1..10000).
+ * @return true при сохранении настроек. Действует при следующем планировании.
+ */
+native bool:goldnav_adaptive(entity, bool:enabled, threshold=2, Float:ttl=60.0, Float:penalty=320.0);

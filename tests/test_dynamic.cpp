@@ -1,5 +1,6 @@
 // Обновление 1.1: динамические препятствия, прыжки, плавность.
 #include "micro_test.h"
+#include "pathfollower/awareness.h"
 #include "navmesh/editor.h"
 #include "navmesh/path_budget.h"
 #include "navmesh/disk_cache.h"
@@ -409,6 +410,26 @@ static void Test_LocalChanges()
     GN_CHECK(!lift.Intersects(Vec3(0,0,0), Vec3(0,0,0)));
 }
 
+static void Test_Awareness()
+{
+    GN_CHECK(MeetingTime({100,0,0},{50,0,0},100,4)==2);
+    GN_CHECK(MeetingTime({100,0,0},{150,0,0},100,4)==0);
+    GN_CHECK(MeetingTime({100,0,0},{-100,0,0},100,4)==0.5f);
+    GN_CHECK(MeetingTime({100,0,0},{0,0,0},100,0.25f)==0.25f);
+    PassageMemory memory;
+    RiskZones shared,local;
+    memory.threshold=2;
+    memory.ttl=10;
+    memory.penalty=100;
+    memory.Record({0,0,0},1);
+    GN_CHECK(!memory.Apply(local,shared,1));
+    memory.Record({12,0,0},2);
+    GN_CHECK(memory.Apply(local,shared,3));
+    GN_CHECK(local.Cost({0,0,0},{50,0,0})>0);
+    GN_CHECK(shared.Cost({0,0,0},{50,0,0})==0);
+    GN_CHECK(!memory.Apply(local,shared,12));
+}
+
 static void Test_Posture()
 {
     GN_CHECK(PostureMinZ(-36.f, true) == -18.f);
@@ -668,6 +689,7 @@ static void RunAllTests()
     GN_RUN(Test_Retreat);
     GN_RUN(Test_Patrol);
     GN_RUN(Test_PhysicalSpeed);
+    GN_RUN(Test_Awareness);
     GN_RUN(Test_Posture);
     GN_RUN(Test_LocalChanges);
     GN_RUN(Test_JumpEdges_AreBuiltOnlyUpToMaxJump);

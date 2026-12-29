@@ -138,6 +138,8 @@ GOLDNAV_API bool GoldNav_RideLift(edict_t* entity, edict_t* lift, const Vector* 
 GOLDNAV_API bool GoldNav_ViaTeleport(edict_t* entity, edict_t* trigger, const Vector* goal, float speed, float timeout);
 GOLDNAV_API bool GoldNav_ViaLink(edict_t* entity, const Vector* entry, const Vector* destination, const Vector* goal, int action, float speed, float timeout);
 GOLDNAV_API bool GoldNav_AutoDoors(edict_t* entity, bool enabled);
+GOLDNAV_API bool GoldNav_Intercept(edict_t* entity, edict_t* target, float speed, float horizon, float stop);
+GOLDNAV_API bool GoldNav_Adaptive(edict_t* entity, bool enabled, int threshold, float ttl, float penalty);
 GOLDNAV_API bool GoldNav_RetreatFrom(edict_t* ent, edict_t* threat, float distance, float speed, bool strict, int flags);
 GOLDNAV_API bool GoldNav_SeekCover(edict_t* ent, edict_t* target, float radius, float timeout, float speed, int flags);
 // Trusted server plugins only. Check admin rights before accepting client input.

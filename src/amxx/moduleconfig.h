@@ -3,7 +3,7 @@
 #pragma once
 
 #define MODULE_NAME     "GoldNav"
-#define MODULE_VERSION  "2.0.0-dev"
+#define MODULE_VERSION  "2.1.0-dev"
 #define MODULE_AUTHOR   "Hozon"
 #define MODULE_URL      "https://t.me/AmxM0dX"
 #define MODULE_LOGTAG   "GOLDNAV"

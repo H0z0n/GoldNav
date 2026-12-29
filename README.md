@@ -10,7 +10,13 @@ its way.
 The navigation grid is built automatically when a map starts (a fraction of a second to a
 couple of seconds). No waypoint files to prepare.
 
-Version: **2.0.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+Version: **2.1.0-dev** · Author: **Hozon** · Telegram: [@AmxM0dX](https://t.me/AmxM0dX)
+
+## 2.1.0-dev
+
+Predictive pursuit with a configurable time horizon. Per-NPC stuck penalties expire and bypass shared path caching. See pawn/include/goldnav.inc.
+
+[GitHub](https://github.com/H0z0n/GoldNav/releases/tag/v2.1.0-dev)
 
 ## 2.0.0-dev
 

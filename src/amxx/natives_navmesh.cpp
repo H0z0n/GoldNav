@@ -42,6 +42,8 @@ struct GoldNavApi
     decltype(&GoldNav_ViaTeleport) ViaTeleport = nullptr;
     decltype(&GoldNav_ViaLink) ViaLink = nullptr;
     decltype(&GoldNav_AutoDoors) AutoDoors = nullptr;
+    decltype(&GoldNav_Intercept) Intercept = nullptr;
+    decltype(&GoldNav_Adaptive) Adaptive = nullptr;
     decltype(&GoldNav_RetreatFrom) RetreatFrom = nullptr;
     decltype(&GoldNav_SeekCover) SeekCover = nullptr;
     decltype(&GoldNav_Editor) Editor = nullptr;
@@ -169,6 +171,8 @@ bool BindApi()
     ok = Resolve(api.ViaTeleport, "GoldNav_ViaTeleport") && ok;
     ok = Resolve(api.ViaLink, "GoldNav_ViaLink") && ok;
     ok = Resolve(api.AutoDoors, "GoldNav_AutoDoors") && ok;
+    ok = Resolve(api.Intercept, "GoldNav_Intercept") && ok;
+    ok = Resolve(api.Adaptive, "GoldNav_Adaptive") && ok;
     ok = Resolve(api.RetreatFrom, "GoldNav_RetreatFrom") && ok;
     ok = Resolve(api.SeekCover, "GoldNav_SeekCover") && ok;
     ok = Resolve(api.Editor,"GoldNav_Editor") && ok;
@@ -688,6 +692,18 @@ cell AMX_NATIVE_CALL NativeAutoDoors(AMX* amx, cell* p)
     return g_api.AutoDoors(g_api.EdictByIndex(p[1]), p[2] != 0);
 }
 
+cell AMX_NATIVE_CALL NativeIntercept(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_intercept") || p[0] < 5 * int(sizeof(cell)) || (p[1] && !g_api.EdictByIndex(p[1])) || (p[2] && !g_api.EdictByIndex(p[2]))) return 0;
+    return g_api.Intercept(g_api.EdictByIndex(p[1]), g_api.EdictByIndex(p[2]), amx_ctof(p[3]), amx_ctof(p[4]), amx_ctof(p[5]));
+}
+
+cell AMX_NATIVE_CALL NativeAdaptive(AMX* amx, cell* p)
+{
+    if (!RequireApi(amx,"goldnav_adaptive") || p[0] < 5 * int(sizeof(cell)) || (p[1] && !g_api.EdictByIndex(p[1]))) return 0;
+    return g_api.Adaptive(g_api.EdictByIndex(p[1]), p[2] != 0, p[3], amx_ctof(p[4]), amx_ctof(p[5]));
+}
+
 cell AMX_NATIVE_CALL NativeRetreatFrom(AMX* amx, cell* p)
 {
     if (!RequireApi(amx, "goldnav_retreat") || p[0] < 6 * int(sizeof(cell))) return 0;
@@ -732,6 +748,8 @@ AMX_NATIVE_INFO g_NavmeshNatives[] = {
     {"goldnav_via_teleport", NativeViaTeleport},
     {"goldnav_via_link", NativeViaLink},
     {"goldnav_auto_doors", NativeAutoDoors},
+    {"goldnav_intercept", NativeIntercept},
+    {"goldnav_adaptive", NativeAdaptive},
     {"goldnav_patrol", StartPatrol},
     {"goldnav_patrol_pause", PausePatrol},
     {"goldnav_set_acceleration", Acceleration},

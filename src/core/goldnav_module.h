@@ -15,6 +15,7 @@
 #include "navmesh/nav_path_planner.h"
 #include "pathfollower/path_follower.h"
 #include "pathfollower/patrol.h"
+#include "pathfollower/awareness.h"
 #include "pathfollower/formation.h"
 #include "navmesh/retreat.h"
 #include "navmesh/tactics.h"
@@ -74,6 +75,8 @@ public:
     bool ViaTeleport(edict_t* entity, edict_t* trigger, const Vector* goal, float speed, float timeout);
     bool ViaLink(edict_t* entity, const Vector* entry, const Vector* destination, const Vector* goal, int action, float speed, float timeout);
     bool AutoDoors(edict_t* entity, bool enabled);
+    bool Intercept(edict_t* entity, edict_t* target, float speed, float horizon, float stop);
+    bool Adaptive(edict_t* entity, bool enabled, int threshold, float ttl, float penalty);
     bool RetreatFrom(edict_t* ent, edict_t* threat, float distance, float speed, bool strict, int flags);
     bool SeekCover(edict_t* ent, edict_t* target, float radius, float timeout, float speed, int flags);
     bool JoinFormation(edict_t* ent, edict_t* leader, int shape, int role, float spacing, float speed, int flags);
@@ -130,6 +133,7 @@ private:
     {
         int serial = 0; // edict_t::serialnumber на момент запроса: защита от переиспользования слота
         int state = GOLDNAV_STATE_IDLE;
+        float horizon=0;
         Crossing crossing;
         int special = 0;
         std::vector<Vector> waypoints;
@@ -190,6 +194,7 @@ private:
         int face = 0, faceSerial = 0;
         int syncGait = -1;
         bool automatic[GN_ANIM_COUNT]{};
+        PassageMemory memory;
         bool autoDoors = false;
         bool autoCrouch = false, crouched = false;
         Vector originalMins, originalMaxs;

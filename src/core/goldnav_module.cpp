@@ -1023,6 +1023,8 @@ void GoldNavModule::UpdateCrowd()
     }
 }
 
+#include "ai.inl"
+
 bool GoldNavModule::FollowEntity(edict_t* ent, edict_t* target, float speed, float distance, int flags)
 {
     if (!IsValidEntity(target) || ent == target || ENTINDEX(target) <= 0 ||
@@ -1059,7 +1061,24 @@ bool GoldNavModule::UpdateTarget(int id, edict_t* ent, Agent& a, const Vec3& fee
         a.Animate(ent,false);
         return false;
     }
-    const Vec3 pos = center + (a.radius > 0 || a.formation.shape ? a.slotOffset : Vec3());
+    Vec3 pos = center + (a.radius > 0 || a.formation.shape ? a.slotOffset : Vec3());
+    if (a.horizon>0 && Distance2D(feet,center)>a.stopDistance)
+    {
+        Vec3 v=FromEngine(target->v.velocity);
+        auto it=m_agents.find(a.target);
+        if (it!=m_agents.end() && it->second.serial==a.targetSerial && IsBeingMoved(a.target))
+            v=it->second.velocity;
+        v.z=0;
+        float lead=MeetingTime(center-feet,v,a.speed,a.horizon);
+        if (lead>0)
+        {
+            const auto projected=center+v*lead;
+            TraceResult tr{};
+            Vector end=target->v.origin+Vector(v.x*lead,v.y*lead,0);
+            g_engfuncs.pfnTraceLine(target->v.origin,end,ignore_monsters,target,&tr);
+            if (tr.flFraction==1 && !tr.fStartSolid) pos=projected;
+        }
+    }
     const float dist = Distance(feet, pos);
     // Match the leader instead of repeatedly stopping and accelerating at the radius.
     a.pursuitSpeed = a.speed;
@@ -1592,6 +1611,9 @@ void GoldNavModule::PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& 
     const Vec3 feet = FromEngine(ent->v.origin) + hull.feetOffset;
 
     PlanConfig config = MakePlanConfig(agent.flags, ent);
+    RiskZones personal;
+    const bool adaptive = posture && posture->memory.Apply(personal,m_risks,gpGlobals->time);
+    if (adaptive) config.risks=&personal;
     config.speed = agent.speed;
     config.gravity = ConfigGravity() * (ent->v.gravity > 0 ? ent->v.gravity : 1);
     auto& tactic = agent.tactic;
@@ -1664,7 +1686,8 @@ void GoldNavModule::PlanAgent(edict_t* ent, Agent& agent, const EntityHullInfo& 
         if (!layer.generator.IsIdle()) return;
     }
     ++m_paths;
-    PlanResult plan = PlanCached(layer.Routing(),RouteKey::Make(feet,agent.goal,planHull,config,
+    PlanResult plan = adaptive ? m_planner.Plan(layer.Routing(),&m_navWorld,feet,agent.goal,planHull,config)
+        : PlanCached(layer.Routing(),RouteKey::Make(feet,agent.goal,planHull,config,
         FromEngine(ent->v.mins),FromEngine(ent->v.maxs),agent.flags,posture && posture->autoCrouch),config);
     if (plan.status != PlanStatus::Found && gpGlobals->time < agent.passageDeadline)
     {
@@ -1982,6 +2005,8 @@ void GoldNavModule::UpdateAgent(int entIndex, Agent& agent, float frameTime)
     }
     if (step.result == FollowResult::Stuck)
     {
+        if (limits && limits->memory.threshold)
+            ParamsFor(ent)->memory.Record(feet,gpGlobals->time);
         agent.stuckUntil = gpGlobals->time + 0.5f;
         Emit(entIndex,agent,GN_STUCK,std::max(0,obstacle));
     }
@@ -2404,3 +2429,9 @@ bool GoldNav_ViaLink(edict_t* entity, const Vector* entry, const Vector* destina
 
 bool GoldNav_AutoDoors(edict_t* entity, bool enabled)
 { return GoldNavModule::Instance().AutoDoors(entity, enabled); }
+
+bool GoldNav_Intercept(edict_t* entity, edict_t* target, float speed, float horizon, float stop)
+{ return GoldNavModule::Instance().Intercept(entity, target, speed, horizon, stop); }
+
+bool GoldNav_Adaptive(edict_t* entity, bool enabled, int threshold, float ttl, float penalty)
+{ return GoldNavModule::Instance().Adaptive(entity, enabled, threshold, ttl, penalty); }
